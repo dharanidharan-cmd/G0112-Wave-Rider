@@ -82,7 +82,13 @@
         } else if (e.kind === 'drone') {
           e.x -= (cfg.id === 3 ? 130 : 95) * dt;
           e.y = e.baseY + Math.sin(e.age * 5 + e.seed) * 16;
-        } else if (e.kind === 'orb' || e.kind === 'shield' || e.kind === 'boostRing') {
+        } else if (
+          e.kind === 'orb' ||
+          e.kind === 'shield' ||
+          e.kind === 'boostRing' ||
+          e.kind === 'balanceShield' ||
+          e.kind === 'energyCell'
+        ) {
           e.y = e.baseY + Math.sin(e.age * 4.5 + e.seed) * 6;
         }
 
@@ -206,7 +212,21 @@
           seed: Math.random() * 6,
           collected: false,
         });
-      } else if (roll < 0.52 && playerLives < C.MAX_LIVES) {
+      } else if (roll < 0.56) {
+        const wy = wave.getHeightAt(startX);
+        const y = wy - (80 + Math.random() * 60);
+        const powerKind = Math.random() < 0.5 ? 'balanceShield' : 'energyCell';
+        this.items.push({
+          kind: powerKind,
+          x: startX,
+          baseY: y,
+          y,
+          radius: 19,
+          age: 0,
+          seed: Math.random() * 6,
+          collected: false,
+        });
+      } else if (roll < 0.62 && playerLives < C.MAX_LIVES) {
         const wy = wave.getHeightAt(startX);
         const y = wy - 95;
         this.items.push({

@@ -21,6 +21,7 @@
       this.jumpBufferTimer = 0;
       this.invulnTimer = 0;
       this.boostTimer = 0;
+      this.balanceProtectTimer = 0;
       this.lives = C.MAX_LIVES;
 
       // Energy, Balance (0..100), Wave Momentum & Animation
@@ -85,6 +86,7 @@
       this.animTime += dt;
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
+      if (this.balanceProtectTimer > 0) this.balanceProtectTimer = Math.max(0, this.balanceProtectTimer - dt);
       if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
       if (this.recoveryFlashTimer > 0) this.recoveryFlashTimer = Math.max(0, this.recoveryFlashTimer - dt);
       if (this.recoveryCooldown > 0) this.recoveryCooldown = Math.max(0, this.recoveryCooldown - dt);
@@ -172,15 +174,15 @@
       this.balanceTilt += (targetTilt - this.balanceTilt) * Math.min(1, tiltResponsiveness * dt);
 
       // Update 0..100 balanceScore based on wave intensity, steepness, and directional correction
-      if (this.onWave) {
+      if (this.balanceProtectTimer > 0) {
+        this.balance = Math.min(100, this.balance + 18 * dt);
+      } else if (this.onWave) {
         const instability =
           Math.max(0, (waveIntensity - 0.85) * 14 + Math.abs(slope) * 26 + Math.abs(this.balanceTilt) * 12) *
           cfg.balanceDrainMult;
-        // Directional counter-lean (steering against the slope or stabilizing when flat) restores balance
         const counterCorrect = (hDir !== 0 && Math.sign(hDir) !== Math.sign(slope)) ? 22 : (Math.abs(slope) < 0.14 ? 9 : 0);
         this.balance += (counterCorrect - instability) * dt;
       } else {
-        // Airborne tilt slightly drains balance if heavily rotated
         const airDrain = Math.abs(this.balanceTilt) > 0.65 ? 8 : 0;
         this.balance -= airDrain * dt;
       }

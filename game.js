@@ -33,7 +33,10 @@
   const trickBanner = document.getElementById('trick-banner');
 
   const overlayStart = document.getElementById('overlay-start');
+  const overlayLevels = document.getElementById('overlay-levels');
+  const levelCardsGrid = document.getElementById('level-cards-grid');
   const overlayInstructions = document.getElementById('overlay-instructions');
+  const overlayCredits = document.getElementById('overlay-credits');
   const overlaySettings = document.getElementById('overlay-settings');
   const overlayPause = document.getElementById('overlay-pause');
   const overlayLevelComplete = document.getElementById('overlay-level-complete');
@@ -49,11 +52,13 @@
   const completeTime = document.getElementById('complete-time');
   const completeMarkers = document.getElementById('complete-markers');
   const completeSwitches = document.getElementById('complete-switches');
+  const btnReplayComplete = document.getElementById('btn-replay-complete');
   const btnContinue = document.getElementById('btn-continue');
+  const btnHomeComplete = document.getElementById('btn-home-complete');
 
   // Victory elements
   const victoryScore = document.getElementById('victory-score');
-  const victoryBest = document.getElementById('victory-best');
+  const victoryTime = document.getElementById('victory-time');
   const victoryMarkers = document.getElementById('victory-markers');
   const victorySwitchesFlips = document.getElementById('victory-switches-flips');
   const victoryRecordBadge = document.getElementById('victory-record-badge');
@@ -70,8 +75,13 @@
   const newRecordBadge = document.getElementById('new-record-badge');
 
   const btnStart = document.getElementById('btn-start');
+  const btnOpenLevels = document.getElementById('btn-open-levels');
+  const btnLevelsContinue = document.getElementById('btn-levels-continue');
+  const btnLevelsBack = document.getElementById('btn-levels-back');
   const btnInstructions = document.getElementById('btn-instructions');
   const btnInstructionsBack = document.getElementById('btn-instructions-back');
+  const btnCredits = document.getElementById('btn-credits');
+  const btnCreditsBack = document.getElementById('btn-credits-back');
   const btnSettings = document.getElementById('btn-settings');
   const btnSettingsBack = document.getElementById('btn-settings-back');
   const btnResume = document.getElementById('btn-resume');
@@ -81,9 +91,11 @@
   const btnHomeGameOver = document.getElementById('btn-home-gameover');
   const btnMute = document.getElementById('btn-mute');
   const muteIcon = document.getElementById('mute-icon');
+  const btnHudRestart = document.getElementById('btn-hud-restart');
   const btnPause = document.getElementById('btn-pause');
 
   const setSfx = document.getElementById('set-sfx');
+  const setVolume = document.getElementById('set-volume');
   const setShake = document.getElementById('set-shake');
   const setParticles = document.getElementById('set-particles');
   const setDifficulty = document.getElementById('set-difficulty');
@@ -105,6 +117,7 @@
 
   let settings = loadSettings();
   let unlockedLevel = Math.max(1, Math.min(3, Number(localStorage.getItem(C.UNLOCK_KEY) || 1)));
+  let levelBestScores = loadLevelBests();
   let selectedLevel = 1;
   let currentLevelIndex = 0;
 
@@ -118,8 +131,10 @@
   let markersPassed = 0;
   let switchesActivated = 0;
   let switchCooldowns = { calm: 0, speed: 0, spawn: 0 };
+  let powerupCooldowns = { balanceShield: 0, energyCell: 0 };
   let activeSwitchLabel = '';
   let activeSwitchTimer = 0;
+  let rafId = null;
   let finalChallengeWarned = false;
   let lowWarnCooldown = 0;
   let objectiveHintCooldown = 0;
@@ -141,22 +156,33 @@
     return C.LEVELS[currentLevelIndex] || C.LEVELS[0];
   }
 
+  function loadLevelBests() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(C.LEVEL_BESTS_KEY) || '{}');
+      return { 1: Number(saved[1] || 0), 2: Number(saved[2] || 0), 3: Number(saved[3] || 0) };
+    } catch {
+      return { 1: 0, 2: 0, 3: 0 };
+    }
+  }
+
   function loadSettings() {
     try {
       const saved = JSON.parse(localStorage.getItem(C.SETTINGS_KEY) || '{}');
       return {
         sfx: saved.sfx !== undefined ? saved.sfx : true,
+        volume: saved.volume !== undefined ? Number(saved.volume) : 70,
         shake: saved.shake !== undefined ? saved.shake : true,
         particles: saved.particles !== undefined ? saved.particles : true,
         difficulty: saved.difficulty || 'arcade',
       };
     } catch {
-      return { sfx: true, shake: true, particles: true, difficulty: 'arcade' };
+      return { sfx: true, volume: 70, shake: true, particles: true, difficulty: 'arcade' };
     }
   }
 
   function saveSettings() {
     settings.sfx = setSfx.checked;
+    settings.volume = Number(setVolume.value);
     settings.shake = setShake.checked;
     settings.particles = setParticles.checked;
     settings.difficulty = setDifficulty.value;
@@ -166,11 +192,49 @@
 
   function applySettingsToUI() {
     setSfx.checked = settings.sfx;
+    setVolume.value = String(settings.volume);
     setShake.checked = settings.shake;
     setParticles.checked = settings.particles;
     setDifficulty.value = settings.difficulty;
-    audio.muted = !settings.sfx;
+    audio.setVolume(settings.volume / 100);
+    audio.setMuted(!settings.sfx);
     muteIcon.textContent = audio.muted ? '🔇' : '🔊';
+  }
+
+  function renderLevelCards() {
+    levelCardsGrid.innerHTML = '';
+    for (const cfg of C.LEVELS) {
+      const locked = cfg.id > unlockedLevel;
+      const best = levelBestScores[cfg.id] || 0;
+      const card = document.createElement('div');
+      card.className = `level-card ${locked ? 'locked' : 'unlocked'}`;
+      card.innerHTML = `
+        <div>
+          <div class="level-card-head">
+            <span>LEVEL ${cfg.id}</span>
+            <span>${locked ? '🔒 LOCKED' : '✓ UNLOCKED'}</span>
+          </div>
+          <div class="level-card-title">${cfg.name}</div>
+          <p class="level-card-obj">${cfg.markersGoal} Markers · ${cfg.switchesGoal} Switches · ${cfg.timeLimit}s</p>
+        </div>
+        <div>
+          <div class="level-card-best">Best: ${best.toLocaleString()}</div>
+          <button class="level-card-btn" type="button" ${locked ? 'disabled' : ''}>
+            ${locked ? 'LOCKED' : best > 0 ? 'REPLAY' : 'PLAY'}
+          </button>
+        </div>
+      `;
+      const btn = card.querySelector('.level-card-btn');
+      if (!locked) {
+        btn.addEventListener('click', () => {
+          selectedLevel = cfg.id;
+          refreshLevelChips();
+          startLevel(cfg.id, false);
+        });
+      }
+      levelCardsGrid.appendChild(card);
+    }
+    btnLevelsContinue.textContent = `CONTINUE (LV ${unlockedLevel})`;
   }
 
   function refreshLevelChips() {
@@ -260,12 +324,27 @@
 
   function hideAllOverlays() {
     overlayStart.classList.add('hidden');
+    overlayLevels.classList.add('hidden');
     overlayInstructions.classList.add('hidden');
+    overlayCredits.classList.add('hidden');
     overlaySettings.classList.add('hidden');
     overlayPause.classList.add('hidden');
     overlayLevelComplete.classList.add('hidden');
     overlayVictory.classList.add('hidden');
     overlayGameOver.classList.add('hidden');
+  }
+
+  function startLoop() {
+    if (rafId !== null) return;
+    lastTime = performance.now();
+    rafId = global.requestAnimationFrame(loop);
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      global.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   }
 
   function returnToTitle() {
@@ -276,11 +355,11 @@
     hideAllOverlays();
     refreshLevelChips();
     overlayStart.classList.remove('hidden');
+    startLoop();
   }
 
   function startLevel(levelNum, preserveScore = false) {
-    audio.init();
-    audio.resume();
+    audio.startAfterInteraction();
 
     currentLevelIndex = Math.max(0, Math.min(C.LEVELS.length - 1, levelNum - 1));
     const cfg = getLevelConfig();
@@ -297,6 +376,7 @@
     markersPassed = 0;
     switchesActivated = 0;
     switchCooldowns = { calm: 0, speed: 0, spawn: 0 };
+    powerupCooldowns = { balanceShield: 0, energyCell: 0 };
     activeSwitchLabel = '';
     activeSwitchTimer = 0;
     finalChallengeWarned = false;
@@ -321,21 +401,28 @@
     updateLivesHUD();
     updateHUD();
     showBanner(`LEVEL ${cfg.id}: ${cfg.name.toUpperCase()}`);
+    startLoop();
   }
 
   function togglePause() {
     if (gameState === 'PLAYING') {
       gameState = 'PAUSED';
+      stopLoop();
       overlayPause.classList.remove('hidden');
     } else if (gameState === 'PAUSED') {
       gameState = 'PLAYING';
       overlayPause.classList.add('hidden');
-      lastTime = performance.now();
+      startLoop();
     }
   }
 
   function saveHighScore() {
+    const cfg = getLevelConfig();
     const roundedScore = Math.floor(score);
+    if (roundedScore > (levelBestScores[cfg.id] || 0)) {
+      levelBestScores[cfg.id] = roundedScore;
+      localStorage.setItem(C.LEVEL_BESTS_KEY, JSON.stringify(levelBestScores));
+    }
     const isRecord = roundedScore > bestScore;
     if (isRecord) {
       bestScore = roundedScore;
@@ -356,10 +443,13 @@
     awardScore(Math.floor(timeRemaining) * 15);
     const { roundedScore, isRecord } = saveHighScore();
 
+    const timeTaken = Math.max(0, cfg.timeLimit - timeRemaining);
+
     if (cfg.id >= C.LEVELS.length) {
       gameState = 'VICTORY';
+      stopLoop();
       victoryScore.textContent = roundedScore.toLocaleString();
-      victoryBest.textContent = bestScore.toLocaleString();
+      victoryTime.textContent = formatTime(timeTaken);
       victoryMarkers.textContent = `${markersPassed}/${cfg.markersGoal}`;
       victorySwitchesFlips.textContent = `${switchesActivated} · ${player.totalFlips}`;
       victoryRecordBadge.classList.toggle('hidden', !isRecord);
@@ -368,6 +458,7 @@
     }
 
     gameState = 'LEVEL_COMPLETE';
+    stopLoop();
     if (unlockedLevel < cfg.id + 1) {
       unlockedLevel = cfg.id + 1;
       localStorage.setItem(C.UNLOCK_KEY, String(unlockedLevel));
@@ -375,7 +466,7 @@
 
     completeTitle.textContent = `LEVEL ${cfg.id} COMPLETE!`;
     completeScore.textContent = roundedScore.toLocaleString();
-    completeTime.textContent = formatTime(timeRemaining);
+    completeTime.textContent = formatTime(timeTaken);
     completeMarkers.textContent = `${markersPassed}/${cfg.markersGoal}`;
     completeSwitches.textContent = `${switchesActivated}/${cfg.switchesGoal}`;
     btnContinue.textContent = `CONTINUE TO LEVEL ${cfg.id + 1}`;
@@ -384,6 +475,7 @@
 
   function triggerGameOver(titleText = 'LEVEL FAILED!', reasonText = 'Your surfer wiped out.') {
     gameState = 'GAMEOVER';
+    stopLoop();
     audio.playGameOver();
     hud.classList.add('hidden');
     touchControls.classList.add('hidden');
@@ -421,7 +513,7 @@
     switchesActivated += 1;
     switchCooldowns[type] = C.SWITCH_COOLDOWN;
     awardScore(120, '+120 SWITCH', '#00f5d4');
-    audio.playBoost();
+    audio.playSwitch();
 
     if (type === 'calm') {
       wave.activateCalm(C.CALM_WAVE_DURATION);
@@ -510,7 +602,7 @@
           player.addEnergy(C.ENERGY_MARKER_GAIN);
           awardScore(100);
           if (settings.particles) particles.emitCollectionBurst(e.x, e.y, '+100');
-          audio.playOrb(combo + 2);
+          audio.playMarker();
           showBanner(`MARKER ${e.label} +100!`);
           updateHUD();
         } else if (e.kind === 'switch') {
@@ -533,6 +625,33 @@
           if (settings.particles) particles.emitSparkle(e.x, e.y, '#00f5d4');
           audio.playBoost();
           showBanner(`BOOST RING! x${combo}`);
+          updateHUD();
+        } else if (e.kind === 'balanceShield') {
+          e.collected = true;
+          if (powerupCooldowns.balanceShield <= 0) {
+            player.balanceProtectTimer = 6.0;
+            powerupCooldowns.balanceShield = 12.0;
+            awardScore(90, '+90 BALANCE SHIELD', '#38bdf8');
+            showBanner('BALANCE PROTECTION (6s)!');
+          } else {
+            awardScore(50, '+50', '#38bdf8');
+          }
+          if (settings.particles) particles.emitSparkle(e.x, e.y, '#38bdf8');
+          audio.playShield();
+          updateHUD();
+        } else if (e.kind === 'energyCell') {
+          e.collected = true;
+          if (powerupCooldowns.energyCell <= 0) {
+            player.addEnergy(45);
+            powerupCooldowns.energyCell = 10.0;
+            awardScore(90, '+45 ENERGY', '#e879f9');
+            showBanner('ENERGY REFILLED!');
+          } else {
+            player.addEnergy(18);
+            awardScore(40, '+18 ENERGY', '#e879f9');
+          }
+          if (settings.particles) particles.emitSparkle(e.x, e.y, '#e879f9');
+          audio.playOrb(combo + 1);
           updateHUD();
         } else if (e.kind === 'shield') {
           e.collected = true;
@@ -572,6 +691,20 @@
               updateHUD();
             }
           }
+        }
+      } else if (
+        !e.nearMissed &&
+        (e.kind === 'rock' || e.kind === 'debris' || e.kind === 'barrier' || e.kind === 'mine' || e.kind === 'buoy' || e.kind === 'drone')
+      ) {
+        const dxN = e.x - player.x;
+        const dyN = ey - player.y;
+        const nearDist = (e.radius || e.halfW || 22) + C.PLAYER_RADIUS + 42;
+        if (dxN < -10 && dxN > -60 && dxN * dxN + dyN * dyN <= nearDist * nearDist) {
+          e.nearMissed = true;
+          const pts = 75 * combo;
+          awardScore(pts, `+${pts} NEAR MISS!`, '#00f5d4');
+          audio.playOrb(combo);
+          updateHUD();
         }
       }
     }
@@ -638,6 +771,7 @@
 
     if (gameState === 'START') {
       wave.update(dt, 180, C.LEVELS[selectedLevel - 1] || C.LEVELS[0]);
+      player.animTime += dt;
       player.y = wave.getHeightAt(player.x) - 12;
       player.angle = wave.getAngleAt(player.x);
       return;
@@ -654,9 +788,12 @@
       return;
     }
 
-    // Switch cooldowns & active display timer
+    // Switch & powerup cooldowns
     for (const k of Object.keys(switchCooldowns)) {
       if (switchCooldowns[k] > 0) switchCooldowns[k] = Math.max(0, switchCooldowns[k] - dt);
+    }
+    for (const k of Object.keys(powerupCooldowns)) {
+      if (powerupCooldowns[k] > 0) powerupCooldowns[k] = Math.max(0, powerupCooldowns[k] - dt);
     }
     if (activeSwitchTimer > 0) activeSwitchTimer = Math.max(0, activeSwitchTimer - dt);
     if (lowWarnCooldown > 0) lowWarnCooldown = Math.max(0, lowWarnCooldown - dt);
@@ -745,6 +882,22 @@
 
     if (gameState !== 'PLAYING') return;
 
+    // High-speed surfing water spray particles
+    if (settings.particles && speed > 620 && player.onWave && Math.random() < 0.7) {
+      particles.emit(player.x - 24, player.y + 8, 2, {
+        vxMin: -260,
+        vxMax: -120,
+        vyMin: -110,
+        vyMax: -20,
+        sizeMin: 2,
+        sizeMax: 4.5,
+        lifeMin: 0.16,
+        lifeMax: 0.34,
+        color: '#e0fbfc',
+        gravity: 380,
+      });
+    }
+
     // Low resource warnings
     if (lowWarnCooldown <= 0) {
       if (player.energy < 22) {
@@ -801,13 +954,23 @@
   }
 
   function loop(now) {
+    if (gameState !== 'PLAYING' && gameState !== 'START') {
+      rafId = null;
+      return;
+    }
+
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
     update(dt);
     const activeCfg = gameState === 'START' ? C.LEVELS[selectedLevel - 1] : getLevelConfig();
     renderer.render(dt, { wave, entities, player, particles, levelConfig: activeCfg });
-    global.requestAnimationFrame(loop);
+
+    if (gameState === 'PLAYING' || gameState === 'START') {
+      rafId = global.requestAnimationFrame(loop);
+    } else {
+      rafId = null;
+    }
   }
 
   // Input Listeners
@@ -845,6 +1008,8 @@
       }
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+    } else if (e.code === 'KeyR') {
+      if (gameState === 'PLAYING' || gameState === 'PAUSED') startLevel(currentLevelIndex + 1, false);
     } else if (e.code === 'KeyM') {
       const muted = audio.toggleMute();
       settings.sfx = !muted;
@@ -911,15 +1076,43 @@
 
   // UI Buttons
   btnStart.addEventListener('click', () => startLevel(selectedLevel, false));
+  btnOpenLevels.addEventListener('click', () => {
+    audio.startAfterInteraction();
+    renderLevelCards();
+    overlayStart.classList.add('hidden');
+    overlayLevels.classList.remove('hidden');
+  });
+  btnLevelsContinue.addEventListener('click', () => startLevel(unlockedLevel, false));
+  btnLevelsBack.addEventListener('click', () => {
+    overlayLevels.classList.add('hidden');
+    overlayStart.classList.remove('hidden');
+  });
   btnContinue.addEventListener('click', () => startLevel(currentLevelIndex + 2, true));
+  btnReplayComplete.addEventListener('click', () => startLevel(currentLevelIndex + 1, false));
   btnRestart.addEventListener('click', () => startLevel(currentLevelIndex + 1, false));
   btnRestartPause.addEventListener('click', () => startLevel(currentLevelIndex + 1, false));
+  btnHudRestart.addEventListener('click', () => startLevel(currentLevelIndex + 1, false));
   btnVictoryReplay.addEventListener('click', () => startLevel(1, false));
   btnResume.addEventListener('click', togglePause);
   btnPause.addEventListener('click', togglePause);
   btnHomePause.addEventListener('click', returnToTitle);
+  btnHomeComplete.addEventListener('click', returnToTitle);
   btnHomeGameOver.addEventListener('click', returnToTitle);
   btnVictoryHome.addEventListener('click', returnToTitle);
+
+  btnCredits.addEventListener('click', () => {
+    overlayStart.classList.add('hidden');
+    overlayCredits.classList.remove('hidden');
+  });
+  btnCreditsBack.addEventListener('click', () => {
+    overlayCredits.classList.add('hidden');
+    overlayStart.classList.remove('hidden');
+  });
+
+  setVolume.addEventListener('input', () => {
+    settings.volume = Number(setVolume.value);
+    audio.setVolume(settings.volume / 100);
+  });
 
   btnInstructions.addEventListener('click', () => {
     overlayStart.classList.add('hidden');
@@ -950,5 +1143,5 @@
   global.addEventListener('resize', () => renderer.resize());
   renderer.resize();
   updateLivesHUD();
-  global.requestAnimationFrame(loop);
+  startLoop();
 })(window);

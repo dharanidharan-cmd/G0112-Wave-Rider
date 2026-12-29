@@ -430,6 +430,40 @@
           ctx.beginPath();
           ctx.ellipse(0, 0, e.radius * 0.65, e.radius, 0, 0, Math.PI * 2);
           ctx.stroke();
+        } else if (e.kind === 'balanceShield') {
+          ctx.translate(e.x, e.y);
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚖', 0, 1);
+        } else if (e.kind === 'energyCell') {
+          ctx.translate(e.x, e.y);
+          ctx.shadowColor = '#a855f7';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.28)';
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffe66d';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚡', 0, 1);
         } else if (e.kind === 'shield') {
           ctx.translate(e.x, e.y);
           ctx.shadowColor = '#72efdd';
@@ -621,6 +655,16 @@
         ctx.restore();
       }
 
+      if (player.balanceProtectTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, -10, 32, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (player.boostTimer > 0) {
         ctx.shadowColor = '#ffe66d';
         ctx.shadowBlur = 22;
@@ -656,9 +700,11 @@
       ctx.stroke();
 
       // Articulated Surfer visually anchored to the surfboard deck
+      const idleBob = player.onWave ? Math.sin(player.animTime * 4.5) * 1.4 : 0;
+      const jumpTuck = !player.onWave ? 4 : 0;
       const wobble = player.balance < 35 ? Math.sin(player.animTime * 24) * ((35 - player.balance) / 35) * 4 : 0;
       const wipeoutOffset = player.wipeoutTimer > 0.7 ? Math.sin(player.animTime * 18) * 6 : 0;
-      const crouchY = player.crouch * 7 + (player.wipeoutTimer > 0 && player.wipeoutTimer <= 0.7 ? 5 : 0);
+      const crouchY = player.crouch * 7 + jumpTuck + idleBob + (player.wipeoutTimer > 0 && player.wipeoutTimer <= 0.7 ? 5 : 0);
       const leanX = player.balanceTilt * 5 + (player.vx / C.PLAYER_MAX_VX) * 3 + wobble + wipeoutOffset;
       const hipX = 1 + leanX * 0.5;
       const hipY = -5 + crouchY;
@@ -700,18 +746,19 @@
       ctx.closePath();
       ctx.fill();
 
-      // Animated balancing arms
+      // Animated balancing / jumping arms
       const armWave = Math.sin(player.animTime * 7) * 2.5;
       const armTilt = player.balanceTilt * 8 + wobble * 1.4;
+      const jumpLift = !player.onWave ? -8 : 0;
       const recoverLift = player.recoveryFlashTimer > 0 || (player.wipeoutTimer > 0 && player.wipeoutTimer <= 0.7) ? -7 : 0;
 
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 3.8;
       ctx.beginPath();
       ctx.moveTo(shoulderX - 3, shoulderY + 2);
-      ctx.lineTo(shoulderX - 16, shoulderY + 1 - armTilt + armWave + recoverLift);
+      ctx.lineTo(shoulderX - 16, shoulderY + 1 - armTilt + armWave + recoverLift + jumpLift);
       ctx.moveTo(shoulderX + 4, shoulderY + 2);
-      ctx.lineTo(shoulderX + 18, shoulderY - 1 + armTilt - armWave + recoverLift);
+      ctx.lineTo(shoulderX + 18, shoulderY - 1 + armTilt - armWave + recoverLift + jumpLift);
       ctx.stroke();
 
       // Head & Visor
