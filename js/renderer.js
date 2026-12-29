@@ -17,11 +17,11 @@
     return `rgb(${r}, ${g}, ${bl})`;
   }
 
-  const PALETTES = [
-    { skyTop: '#16113a', skyMid: '#4c1d57', skyBot: '#ff6b6b', sunTop: '#fff3b0', sunBot: '#ff5e7e' },
-    { skyTop: '#070b1f', skyMid: '#181848', skyBot: '#6a2c70', sunTop: '#ffd166', sunBot: '#f72585' },
-    { skyTop: '#0f2042', skyMid: '#1b4965', skyBot: '#62b6cb', sunTop: '#fff8d6', sunBot: '#ffb703' },
-  ];
+  const THEME_PALETTES = {
+    coastal: { skyTop: '#023e8a', skyMid: '#0096c7', skyBot: '#90e0ef', sunTop: '#fff3b0', sunBot: '#ffb703', cloudAlpha: 0.28 },
+    cloudy: { skyTop: '#1e293b', skyMid: '#334155', skyBot: '#64748b', sunTop: '#e2e8f0', sunBot: '#94a3b8', cloudAlpha: 0.38 },
+    storm: { skyTop: '#120824', skyMid: '#4c1130', skyBot: '#e63946', sunTop: '#ffd166', sunBot: '#ff006e', cloudAlpha: 0.22 },
+  };
 
   class Renderer {
     constructor(canvas) {
@@ -88,8 +88,9 @@
         ctx.translate(dx, dy);
       }
 
-      this._drawSkyAndSun(ctx, state.wave.scrollDistance, state.wave.time);
-      this._drawClouds(ctx, state.wave.time, dt);
+      const theme = state.levelConfig ? state.levelConfig.theme : 'coastal';
+      this._drawSkyAndSun(ctx, state.wave.scrollDistance, state.wave.time, theme);
+      this._drawClouds(ctx, state.wave.time, dt, theme);
       this._drawIslands(ctx, state.wave.scrollDistance, state.wave.time);
       this._drawBackWave(ctx, state.wave);
       this._drawMidWave(ctx, state.wave);
@@ -105,36 +106,32 @@
       ctx.restore();
     }
 
-    _drawSkyAndSun(ctx, dist, time) {
-      const cycle = (dist / 9000) % PALETTES.length;
-      const idx = Math.floor(cycle);
-      const nextIdx = (idx + 1) % PALETTES.length;
-      const t = cycle - idx;
-
-      const p1 = PALETTES[idx];
-      const p2 = PALETTES[nextIdx];
+    _drawSkyAndSun(ctx, dist, time, theme = 'coastal') {
+      const p = THEME_PALETTES[theme] || THEME_PALETTES.coastal;
 
       const grad = ctx.createLinearGradient(0, 0, 0, C.LOGICAL_HEIGHT * 0.8);
-      grad.addColorStop(0, lerpColor(p1.skyTop, p2.skyTop, t));
-      grad.addColorStop(0.55, lerpColor(p1.skyMid, p2.skyMid, t));
-      grad.addColorStop(1, lerpColor(p1.skyBot, p2.skyBot, t));
+      grad.addColorStop(0, p.skyTop);
+      grad.addColorStop(0.55, p.skyMid);
+      grad.addColorStop(1, p.skyBot);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
 
-      for (const s of this.stars) {
-        const alpha = 0.22 + 0.42 * Math.sin(time * 2 + s.phase);
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.06, alpha)})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+      if (theme !== 'coastal') {
+        for (const s of this.stars) {
+          const alpha = 0.2 + 0.4 * Math.sin(time * 2 + s.phase);
+          ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.06, alpha)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       const sunX = C.LOGICAL_WIDTH * 0.74;
       const sunY = 190;
-      const sunR = 102;
+      const sunR = theme === 'storm' ? 116 : 98;
       const sunGrad = ctx.createLinearGradient(sunX, sunY - sunR, sunX, sunY + sunR);
-      sunGrad.addColorStop(0, lerpColor(p1.sunTop, p2.sunTop, t));
-      sunGrad.addColorStop(1, lerpColor(p1.sunBot, p2.sunBot, t));
+      sunGrad.addColorStop(0, p.sunTop);
+      sunGrad.addColorStop(1, p.sunBot);
 
       ctx.save();
       ctx.beginPath();
@@ -143,7 +140,7 @@
       ctx.fill();
       ctx.clip();
 
-      ctx.fillStyle = lerpColor(p1.skyMid, p2.skyMid, t);
+      ctx.fillStyle = p.skyMid;
       for (let i = 0; i < 6; i++) {
         const y = sunY + 12 + i * 16;
         const h = 3 + i * 1.4;
@@ -152,9 +149,12 @@
       ctx.restore();
     }
 
-    _drawClouds(ctx, time, dt) {
-      for (const c of this.clouds) {
-        c.x -= c.speed * dt;
+    _drawClouds(ctx, time, dt, theme = 'coastal') {
+      const p = THEME_PALETTES[theme] || THEME_PALETTES.coastal;
+      const count = theme === 'cloudy' ? this.clouds.length : 5;
+      for (let idx = 0; idx < count; idx++) {
+        const c = this.clouds[idx];
+        c.x -= c.speed * (theme === 'storm' ? 1.6 : 1) * dt;
         if (c.x < -180) {
           c.x = C.LOGICAL_WIDTH + 160;
         }
@@ -163,7 +163,7 @@
         ctx.save();
         ctx.translate(c.x, bobY);
         ctx.scale(c.scale, c.scale);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.cloudAlpha})`;
         ctx.beginPath();
         ctx.arc(0, 0, 26, 0, Math.PI * 2);
         ctx.arc(28, -8, 32, 0, Math.PI * 2);
@@ -361,6 +361,53 @@
           ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(e.label, 0, -e.radius - 8);
+        } else if (e.kind === 'switch') {
+          ctx.translate(e.x, e.y);
+          const color = e.switchType === 'calm' ? '#38bdf8' : e.switchType === 'speed' ? '#ffe66d' : '#00f5d4';
+          const icon = e.switchType === 'calm' ? '≈' : e.switchType === 'speed' ? '⚡' : '★';
+          const label = e.switchType === 'calm' ? 'CALM' : e.switchType === 'speed' ? 'SPEED' : 'SPAWN';
+
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = 'rgba(10, 18, 42, 0.85)';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = color;
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(icon, 0, 1);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(label, 0, -e.radius - 10);
+        } else if (e.kind === 'finishLine') {
+          ctx.translate(e.x, e.y);
+          ctx.strokeStyle = '#ffe66d';
+          ctx.lineWidth = 6;
+          ctx.shadowColor = '#ffe66d';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.moveTo(-24, 24);
+          ctx.lineTo(-24, -180);
+          ctx.moveTo(24, 24);
+          ctx.lineTo(24, -180);
+          ctx.stroke();
+
+          ctx.fillStyle = '#00f5d4';
+          ctx.fillRect(-34, -206, 68, 28);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#061024';
+          ctx.font = '900 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('FINISH', 0, -192);
         } else if (e.kind === 'orb') {
           ctx.translate(e.x, e.y);
           ctx.shadowColor = '#ffe66d';

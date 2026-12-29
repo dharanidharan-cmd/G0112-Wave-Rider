@@ -26,32 +26,42 @@
           <span class="stat-label">BEST</span>
           <span id="hud-best" class="stat-value">0</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">TIMER</span>
-          <span id="hud-timer" class="stat-value">00:00</span>
-        </div>
         <div class="stat-pill accent-pill">
           <span class="stat-label">LEVEL</span>
-          <span id="hud-level" class="stat-value">1</span>
+          <span id="hud-level" class="stat-value">1/3</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">MARKERS</span>
-          <span id="hud-markers" class="stat-value">0</span>
+          <span id="hud-markers" class="stat-value">0/10</span>
+        </div>
+        <div class="stat-pill" id="switches-pill">
+          <span class="stat-label">SWITCHES</span>
+          <span id="hud-switches" class="stat-value">0/0</span>
         </div>
       </div>
 
       <div class="hud-group hud-center">
-        <div class="meter-card" title="Surfer Balance (0-100 · Spacebar to Recover)">
+        <div class="meter-card" id="timer-card" title="Countdown Timer">
+          <div class="meter-head">
+            <span class="stat-label">TIMER</span>
+            <span id="hud-timer" class="meter-tag">01:30</span>
+          </div>
+          <div class="energy-bar">
+            <div id="hud-timer-fill" class="timer-fill"></div>
+          </div>
+        </div>
+
+        <div class="meter-card" id="balance-card" title="Surfer Balance (0-100 · Spacebar to Recover)">
           <div class="meter-head">
             <span class="stat-label">BALANCE</span>
-            <span id="hud-balance-val" class="meter-tag">100</span>
+            <span id="hud-balance-val" class="meter-tag">100%</span>
           </div>
           <div class="energy-bar">
             <div id="hud-balance-fill" class="balance-fill"></div>
           </div>
         </div>
 
-        <div class="meter-card" title="Wave Energy (Shift / Boost)">
+        <div class="meter-card" id="energy-card" title="Wave Energy (0-100 · Shift/E for Boost)">
           <div class="meter-head">
             <span class="stat-label">ENERGY</span>
             <span id="hud-energy-pct" class="meter-tag">100%</span>
@@ -63,6 +73,7 @@
       </div>
 
       <div class="hud-group hud-right">
+        <div id="hud-active-switch" class="active-switch-pill hidden">CALM WAVE</div>
         <div class="lives-wrap" id="hud-lives" aria-label="Shields remaining"></div>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
           <span id="mute-icon">🔊</span>
@@ -73,7 +84,7 @@
       </div>
     </header>
 
-    <!-- Trick / Level / Marker Toast -->
+    <!-- Trick / Level / Warning Toast -->
     <div id="trick-banner" class="trick-banner hidden"></div>
 
     <!-- Title Screen Overlay -->
@@ -82,7 +93,13 @@
         <img src="assets/emblem.svg" alt="Wave Rider Emblem" class="emblem float-anim" />
         <p class="arcade-kicker">ENDLESS OCEAN ARCADE</p>
         <h1 class="title">WAVE RIDER</h1>
-        <p class="subtitle">Carve tropical swells, pass ocean markers, master your balance, and chain 360° air flips.</p>
+        <p class="subtitle">Master 3 ocean levels—collect markers, trigger environmental switches, manage your balance &amp; energy, and cross the Finish Line.</p>
+
+        <div class="level-select-row" id="level-select-row">
+          <button class="level-chip selected" data-level="1" type="button">LV 1 · Coastal</button>
+          <button class="level-chip locked" data-level="2" type="button">🔒 LV 2 · Reef</button>
+          <button class="level-chip locked" data-level="3" type="button">🔒 LV 3 · Storm</button>
+        </div>
 
         <div class="menu-actions">
           <button id="btn-start" class="primary-btn full-btn" type="button">PLAY GAME</button>
@@ -104,14 +121,13 @@
           <div class="control-item"><kbd>↑</kbd> / <kbd>W</kbd><span>Jump &amp; Launch off crests</span></div>
           <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd><span>Dive &amp; Downslope Slam</span></div>
           <div class="control-item"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd><span>Surf Forward/Back &amp; Flip</span></div>
-          <div class="control-item"><kbd>Space</kbd><span>Balance Recovery</span></div>
+          <div class="control-item"><kbd>Space</kbd><span>Balance Recovery (-12 Energy)</span></div>
           <div class="control-item"><kbd>Shift</kbd> / <kbd>E</kbd><span>Spend Energy for Boost</span></div>
           <div class="control-item"><kbd>P</kbd> / <kbd>M</kbd><span>Pause / Mute Sound</span></div>
         </div>
         <div class="tips-list">
-          <p><strong>Markers:</strong> Pass through glowing ocean buoy gates to score bonus points and recharge Energy.</p>
-          <p><strong>Balance:</strong> Keep the Balance needle in the cyan zone for smooth landings and combo multipliers.</p>
-          <p><strong>Hazards:</strong> Avoid Sea Mines, Reef Buoys, and Sky Drones—or smash through them while Boosting!</p>
+          <p><strong>Switches:</strong> Hit <em>Calm Wave</em> (flattens swell), <em>Speed Boost</em> (nitro surge), and <em>Marker Spawn</em> (spawns markers) beacons—essential in Levels 2 &amp; 3!</p>
+          <p><strong>Resources:</strong> Keep Balance, Energy, and the Countdown Timer above 0 until you cross the Finish Line.</p>
         </div>
         <button id="btn-instructions-back" class="primary-btn" type="button">BACK</button>
       </div>
@@ -159,10 +175,70 @@
       </div>
     </section>
 
-    <!-- Game Over Overlay -->
+    <!-- Level Complete Overlay -->
+    <section id="overlay-level-complete" class="overlay hidden">
+      <div class="panel compact">
+        <p class="arcade-kicker">OBJECTIVES COMPLETE</p>
+        <h2 id="complete-title" class="overlay-title success">LEVEL 1 COMPLETE!</h2>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span>SCORE</span>
+            <strong id="complete-score">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>TIME LEFT</span>
+            <strong id="complete-time">00:00</strong>
+          </div>
+          <div class="summary-card">
+            <span>MARKERS</span>
+            <strong id="complete-markers">0/10</strong>
+          </div>
+          <div class="summary-card">
+            <span>SWITCHES</span>
+            <strong id="complete-switches">0/0</strong>
+          </div>
+        </div>
+        <button id="btn-continue" class="primary-btn full-btn" type="button">CONTINUE TO LEVEL 2</button>
+      </div>
+    </section>
+
+    <!-- Final Victory Overlay -->
+    <section id="overlay-victory" class="overlay hidden">
+      <div class="panel">
+        <p class="arcade-kicker">ALL 3 LEVELS CONQUERED</p>
+        <h2 class="title">WAVE CHAMPION!</h2>
+        <p class="subtitle">You mastered the Stormy Sunset Finale and conquered every ocean swell!</p>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span>FINAL SCORE</span>
+            <strong id="victory-score">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>SESSION BEST</span>
+            <strong id="victory-best">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>MARKERS</span>
+            <strong id="victory-markers">20/20</strong>
+          </div>
+          <div class="summary-card">
+            <span>SWITCHES / FLIPS</span>
+            <strong id="victory-switches-flips">3 · 0</strong>
+          </div>
+        </div>
+        <p id="victory-record-badge" class="record-badge hidden">★ NEW ALL-TIME RECORD ★</p>
+        <div class="btn-row">
+          <button id="btn-victory-replay" class="primary-btn" type="button">PLAY AGAIN</button>
+          <button id="btn-victory-home" class="secondary-btn" type="button">TITLE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Failed / Game Over Overlay -->
     <section id="overlay-gameover" class="overlay hidden">
       <div class="panel compact">
-        <h2 class="overlay-title danger">WIPEOUT!</h2>
+        <h2 id="gameover-title" class="overlay-title danger">LEVEL FAILED!</h2>
+        <p id="gameover-reason" class="subtitle compact-sub">Your surfer wiped out.</p>
         <div class="summary-grid">
           <div class="summary-card">
             <span>SCORE</span>
@@ -173,17 +249,17 @@
             <strong id="final-best">0</strong>
           </div>
           <div class="summary-card">
-            <span>TIME / LEVEL</span>
-            <strong id="final-time-lvl">00:00 · LV 1</strong>
+            <span>MARKERS</span>
+            <strong id="final-markers">0/10</strong>
           </div>
           <div class="summary-card">
-            <span>MARKERS / FLIPS</span>
-            <strong id="final-markers-flips">0 · 0</strong>
+            <span>SWITCHES</span>
+            <strong id="final-switches">0/0</strong>
           </div>
         </div>
         <p id="new-record-badge" class="record-badge hidden">★ NEW HIGH SCORE ★</p>
         <div class="btn-row">
-          <button id="btn-restart" class="primary-btn" type="button">RIDE AGAIN</button>
+          <button id="btn-restart" class="primary-btn" type="button">RETRY LEVEL</button>
           <button id="btn-home-gameover" class="secondary-btn" type="button">TITLE</button>
         </div>
       </div>
@@ -193,6 +269,7 @@
     <div id="touch-controls" class="touch-controls hidden">
       <button id="touch-dive" class="touch-btn" type="button">DIVE / FLIP</button>
       <button id="touch-boost" class="touch-btn gold" type="button">BOOST</button>
+      <button id="touch-recover" class="touch-btn" type="button">RECOVER</button>
       <button id="touch-jump" class="touch-btn accent" type="button">JUMP</button>
     </div>
   </div>

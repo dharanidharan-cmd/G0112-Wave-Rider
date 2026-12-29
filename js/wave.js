@@ -12,41 +12,54 @@
     reset() {
       this.scrollDistance = 0;
       this.time = 0;
-      this.intensity = 1; // 0.7 (calm) .. 1.75 (intense storm swell)
+      this.intensity = 1;
       this.setPhase = 0;
+      this.calmTimer = 0;
     }
 
-    update(dt, speed, level = 1) {
-      this.time += dt;
-      this.scrollDistance += speed * dt;
-      this.setPhase += dt * 0.28;
+    activateCalm(duration = C.CALM_WAVE_DURATION) {
+      this.calmTimer = duration;
+    }
 
-      // Wave intensity rises with level and pulses naturally in wave sets
-      const baseIntensity = 0.92 + Math.min(0.65, (level - 1) * 0.09);
-      const setEnvelope = Math.sin(this.setPhase) * 0.22 + Math.sin(this.setPhase * 0.43) * 0.12;
-      this.intensity = Math.max(0.72, Math.min(1.85, baseIntensity + setEnvelope));
+    update(dt, speed, levelConfig = null) {
+      const cfg = levelConfig || C.LEVELS[0];
+      this.time += dt * cfg.waveSpeedMult;
+      this.scrollDistance += speed * dt;
+      this.setPhase += dt * 0.28 * cfg.waveSpeedMult;
+
+      if (this.calmTimer > 0) {
+        this.calmTimer = Math.max(0, this.calmTimer - dt);
+      }
+
+      // Level 3 Final Surfing Challenge surge in the last 28% of the course
+      const finalChallengeBoost =
+        cfg.id === 3 && this.scrollDistance >= cfg.finishDistance * 0.72 ? 0.28 : 0;
+
+      const setEnvelope = Math.sin(this.setPhase) * 0.18 + Math.sin(this.setPhase * 0.43) * 0.1;
+      let targetIntensity = cfg.waveIntensity + setEnvelope + finalChallengeBoost;
+      if (this.calmTimer > 0) {
+        targetIntensity = 0.46;
+      }
+
+      const clamped = Math.max(0.45, Math.min(1.9, targetIntensity));
+      this.intensity += (clamped - this.intensity) * Math.min(1, 3.5 * dt);
     }
 
     getIntensity() {
       return this.intensity;
     }
 
-    // Main foreground wave with 3 independent speeds & heights
     getHeightAt(screenX) {
       const wx = screenX + this.scrollDistance;
       const amp = this.intensity;
 
-      // 1. Long rolling ocean swell (slow independent phase)
       const swell = Math.sin(wx * 0.0046 - this.time * 0.65) * 64 * amp;
-      // 2. Mid-frequency carving wave (faster independent speed)
       const midWave = Math.sin(wx * 0.0108 + this.time * 1.15 + 1.1) * 28 * amp;
-      // 3. Fast surface chop & ripple
       const chop = Math.cos(wx * 0.025 - this.time * 3.1) * (7 + amp * 4);
 
       return C.WAVE_BASE_Y + swell + midWave + chop;
     }
 
-    // Background distant wave layer (different height & speed)
     getBackWaveHeightAt(screenX) {
       const wx = screenX + this.scrollDistance * 0.55;
       const amp = 0.75 + this.intensity * 0.35;
@@ -58,7 +71,6 @@
       );
     }
 
-    // Mid-ground wave layer (intermediate height & speed)
     getMidWaveHeightAt(screenX) {
       const wx = screenX + this.scrollDistance * 0.8;
       const amp = 0.85 + this.intensity * 0.4;
@@ -70,7 +82,6 @@
       );
     }
 
-    // Vertical velocity of the wave surface itself (for natural crest launch)
     getSurfaceVelocityY(screenX) {
       const wx = screenX + this.scrollDistance;
       const amp = this.intensity;

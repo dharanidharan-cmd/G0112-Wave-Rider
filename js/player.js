@@ -62,12 +62,13 @@
 
     recoverBalance(audio, wave) {
       if (this.recoveryCooldown > 0 || this.wipeoutTimer > 0) return false;
+      if (this.energy < C.ENERGY_RECOVERY_COST) return false;
+      this.energy = Math.max(0, this.energy - C.ENERGY_RECOVERY_COST);
       this.balance = Math.min(100, this.balance + 28);
       this.balanceTilt *= 0.15;
       this.recoveryFlashTimer = 0.45;
       this.recoveryCooldown = 0.35;
 
-      // Also stabilize board angle toward the wave slope
       const targetAngle = wave ? wave.getAngleAt(this.x) : 0;
       this.angle += (targetAngle - this.angle) * 0.65;
 
@@ -79,7 +80,8 @@
       this.energy = Math.min(C.ENERGY_MAX, this.energy + amount);
     }
 
-    update(dt, input, wave, particles, audio, callbacks, highParticles = true) {
+    update(dt, input, wave, particles, audio, callbacks, highParticles = true, levelConfig = null) {
+      const cfg = levelConfig || C.LEVELS[0];
       this.animTime += dt;
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
@@ -99,13 +101,11 @@
         this.waveMomentum *= Math.max(0, 1 - 4 * dt);
 
         if (this.wipeoutTimer > 0.7) {
-          // Tumble phase
           this.angle += 9.5 * dt;
           if (highParticles && Math.random() < 0.65) {
             particles.emitSplash(this.x, waveY, 0.8);
           }
         } else {
-          // Recovery pull-up phase
           this.angle += (waveAngle - this.angle) * Math.min(1, 10 * dt);
           this.balance = Math.min(80, this.balance + 115 * dt);
           this.balanceTilt *= Math.max(0, 1 - 8 * dt);
@@ -119,7 +119,23 @@
         return;
       }
 
-      this.addEnergy(C.ENERGY_PASSIVE_REGEN * dt);
+      const slopeNow = wave.getSlopeAt(this.x);
+      const intensityNow = wave.getIntensity ? wave.getIntensity() : 1;
+
+      // Energy drains during difficult surfing (steep waves, high intensity, diving) & regenerates in safe calm areas
+      const difficultSurf = intensityNow > 1.15 || Math.abs(slopeNow) > 0.24 || input.dive;
+      if (difficultSurf) {
+        const drain = (3.2 + Math.max(0, intensityNow - 1) * 5.5 + Math.abs(slopeNow) * 8) * cfg.energyDrainMult;
+        this.energy = Math.max(0, this.energy - drain * dt);
+      } else if (this.onWave && this.balance >= 50) {
+        const calmBonus = wave.calmTimer > 0 ? 1.8 : 1.0;
+        this.addEnergy(C.ENERGY_SAFE_REGEN * calmBonus * dt);
+      }
+
+      if (this.energy <= 0 && callbacks && callbacks.onEnergyEmpty) {
+        callbacks.onEnergyEmpty();
+        return;
+      }
 
       // Smooth directional acceleration & deceleration (ArrowLeft/Right or A/D)
       const hDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -157,7 +173,9 @@
 
       // Update 0..100 balanceScore based on wave intensity, steepness, and directional correction
       if (this.onWave) {
-        const instability = Math.max(0, (waveIntensity - 0.85) * 14 + Math.abs(slope) * 26 + Math.abs(this.balanceTilt) * 12);
+        const instability =
+          Math.max(0, (waveIntensity - 0.85) * 14 + Math.abs(slope) * 26 + Math.abs(this.balanceTilt) * 12) *
+          cfg.balanceDrainMult;
         // Directional counter-lean (steering against the slope or stabilizing when flat) restores balance
         const counterCorrect = (hDir !== 0 && Math.sign(hDir) !== Math.sign(slope)) ? 22 : (Math.abs(slope) < 0.14 ? 9 : 0);
         this.balance += (counterCorrect - instability) * dt;
