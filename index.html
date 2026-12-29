@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -7,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div id="game-shell" class="game-shell">
     <canvas id="gameCanvas" aria-label="Wave Rider 2D Arcade Game"></canvas>
@@ -78,7 +80,8 @@
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
           <span id="mute-icon">🔊</span>
         </button>
-        <button id="btn-hud-restart" class="icon-btn" type="button" title="Restart Level (R)" aria-label="Restart Level">
+        <button id="btn-hud-restart" class="icon-btn" type="button" title="Restart Level (R)"
+          aria-label="Restart Level">
           <span>↻</span>
         </button>
         <button id="btn-pause" class="icon-btn" type="button" title="Pause (P)" aria-label="Pause Game">
@@ -96,7 +99,8 @@
         <img src="assets/emblem.svg" alt="Wave Rider Emblem" class="emblem float-anim" />
         <p class="arcade-kicker">ENDLESS OCEAN ARCADE</p>
         <h1 class="title">WAVE RIDER</h1>
-        <p class="subtitle">Master 3 ocean levels—collect markers, trigger environmental switches, manage your balance &amp; energy, and cross the Finish Line.</p>
+        <p class="subtitle">Master 3 ocean levels—collect markers, trigger environmental switches, manage your balance
+          &amp; energy, and cross the Finish Line.</p>
 
         <div class="level-select-row" id="level-select-row">
           <button class="level-chip selected" data-level="1" type="button">LV 1 · Coastal</button>
@@ -138,15 +142,19 @@
         <div class="controls-grid">
           <div class="control-item"><kbd>↑</kbd> / <kbd>W</kbd><span>Jump &amp; Launch off crests</span></div>
           <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd><span>Dive &amp; Downslope Slam</span></div>
-          <div class="control-item"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd><span>Surf Forward/Back &amp; Flip</span></div>
+          <div class="control-item"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd><span>Surf Forward/Back &amp;
+              Flip</span></div>
           <div class="control-item"><kbd>Space</kbd><span>Balance Recovery (-12 Energy)</span></div>
           <div class="control-item"><kbd>Shift</kbd> / <kbd>E</kbd><span>Spend Energy for Boost</span></div>
           <div class="control-item"><kbd>P</kbd> / <kbd>M</kbd><span>Pause / Mute Sound</span></div>
         </div>
         <div class="tips-list">
-          <p><strong>Balance &amp; Energy:</strong> Keep Balance &amp; Energy above 0. Steer against steep swells or press <kbd>Space</kbd> to recover balance.</p>
-          <p><strong>Markers &amp; Switches:</strong> Collect floating Markers (+100 pts) and hit <em>Calm Wave</em>, <em>Speed Boost</em>, and <em>Marker Spawn</em> switches.</p>
-          <p><strong>Power-ups &amp; Combos:</strong> Grab <em>Balance Shield</em> (locks balance) &amp; <em>Energy Cell</em> (+45 Energy), and skim past hazards for Near-Miss bonuses!</p>
+          <p><strong>Balance &amp; Energy:</strong> Keep Balance &amp; Energy above 0. Steer against steep swells or
+            press <kbd>Space</kbd> to recover balance.</p>
+          <p><strong>Markers &amp; Switches:</strong> Collect floating Markers (+100 pts) and hit <em>Calm Wave</em>,
+            <em>Speed Boost</em>, and <em>Marker Spawn</em> switches.</p>
+          <p><strong>Power-ups &amp; Combos:</strong> Grab <em>Balance Shield</em> (locks balance) &amp; <em>Energy
+              Cell</em> (+45 Energy), and skim past hazards for Near-Miss bonuses!</p>
         </div>
         <button id="btn-instructions-back" class="primary-btn" type="button">BACK</button>
       </div>
@@ -160,7 +168,8 @@
         <div class="tips-list">
           <p><strong>Game Design &amp; Code:</strong> Built with modular HTML5 Canvas, CSS3, and Vanilla JavaScript.</p>
           <p><strong>Audio Engine:</strong> Procedural Web Audio API ocean ambience, synthwave music, and SFX.</p>
-          <p><strong>Visuals:</strong> Custom procedural vector waves, islands, clouds, and articulated surfer sprites.</p>
+          <p><strong>Visuals:</strong> Custom procedural vector waves, islands, clouds, and articulated surfer sprites.
+          </p>
         </div>
         <button id="btn-credits-back" class="primary-btn" type="button">BACK</button>
       </div>
@@ -325,4 +334,5 @@
   <script defer src="js/renderer.js"></script>
   <script defer src="game.js"></script>
 </body>
+
 </html>

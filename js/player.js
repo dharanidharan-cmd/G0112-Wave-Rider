@@ -360,13 +360,7 @@
       }
     }
 
-    takeDamage() {
-      if (this.invulnTimer > 0 || this.boostTimer > 0) return false;
-      this.lives -= 1;
-      this.invulnTimer = 1.6;
-      return true;
-    }
-
+    // Apply balance/momentum penalty and grant brief invulnerability on obstacle hit
     applyObstacleCollision(balancePenalty, wave, callbacks) {
       if (this.invulnTimer > 0 || this.boostTimer > 0 || this.wipeoutTimer > 0) return false;
       this.balance = Math.max(0, this.balance - balancePenalty);
