@@ -18,6 +18,17 @@
     JUMP_BUFFER_TIME: 0.12,
     FLIP_SPEED: 7.4,
 
+    // Smooth horizontal movement
+    PLAYER_ACCEL: 1550,
+    PLAYER_DRAG: 7.5,
+    PLAYER_MAX_VX: 340,
+    PLAYER_MIN_X: 110,
+    PLAYER_DEFAULT_X: 280,
+    PLAYER_MAX_X: 620,
+    PLAYER_MIN_Y: 68,
+    PLAYER_RADIUS: 22,
+    MAX_LIVES: 3,
+
     // Speed & Progression
     BASE_SPEED: 430,
     MAX_SPEED: 920,
@@ -32,13 +43,6 @@
     ENERGY_PASSIVE_REGEN: 4.5,
     ENERGY_ORB_GAIN: 8,
     ENERGY_MARKER_GAIN: 22,
-
-    // Player placement
-    PLAYER_MIN_X: 160,
-    PLAYER_DEFAULT_X: 280,
-    PLAYER_MAX_X: 460,
-    PLAYER_RADIUS: 22,
-    MAX_LIVES: 3,
 
     // Wave baseline
     WAVE_BASE_Y: 475,
