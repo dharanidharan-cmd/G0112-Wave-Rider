@@ -330,9 +330,12 @@
       C.MAX_SPEED,
       (C.BASE_SPEED + (wave.scrollDistance / 1000) * C.SPEED_RAMP) * preset.speedMult
     );
-    const speed = baseSpeed + (player.boostTimer > 0 ? C.BOOST_SPEED_BONUS : 0);
+    const speed = Math.max(
+      240,
+      baseSpeed + player.waveMomentum + (player.boostTimer > 0 ? C.BOOST_SPEED_BONUS : 0)
+    );
 
-    wave.update(dt, speed);
+    wave.update(dt, speed, level);
 
     // Level progression
     const newLevel = 1 + Math.floor(wave.scrollDistance / C.LEVEL_DISTANCE_STEP);

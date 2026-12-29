@@ -92,6 +92,7 @@
       this._drawClouds(ctx, state.wave.time, dt);
       this._drawIslands(ctx, state.wave.scrollDistance, state.wave.time);
       this._drawBackWave(ctx, state.wave);
+      this._drawMidWave(ctx, state.wave);
       this._drawMainWave(ctx, state.wave);
       this._drawEntities(ctx, state.entities.items);
       this._drawPlayer(ctx, state.player);
@@ -241,12 +242,23 @@
     }
 
     _drawBackWave(ctx, wave) {
-      ctx.fillStyle = 'rgba(0, 119, 182, 0.45)';
+      ctx.fillStyle = 'rgba(0, 95, 160, 0.48)';
       ctx.beginPath();
       ctx.moveTo(0, C.LOGICAL_HEIGHT);
-      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 24) {
-        const y = wave.getHeightAt(x + 220) - 26;
-        ctx.lineTo(x, y);
+      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 20) {
+        ctx.lineTo(x, wave.getBackWaveHeightAt(x));
+      }
+      ctx.lineTo(C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    _drawMidWave(ctx, wave) {
+      ctx.fillStyle = 'rgba(0, 150, 199, 0.42)';
+      ctx.beginPath();
+      ctx.moveTo(0, C.LOGICAL_HEIGHT);
+      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 16) {
+        ctx.lineTo(x, wave.getMidWaveHeightAt(x));
       }
       ctx.lineTo(C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
       ctx.closePath();
@@ -254,14 +266,15 @@
     }
 
     _drawMainWave(ctx, wave) {
-      const grad = ctx.createLinearGradient(0, C.WAVE_BASE_Y - 110, 0, C.LOGICAL_HEIGHT);
-      grad.addColorStop(0, '#00f5d4');
+      const intensity = wave.getIntensity();
+      const grad = ctx.createLinearGradient(0, C.WAVE_BASE_Y - 120, 0, C.LOGICAL_HEIGHT);
+      grad.addColorStop(0, intensity > 1.3 ? '#48cae4' : '#00f5d4');
       grad.addColorStop(0.28, '#0096c7');
       grad.addColorStop(1, '#03045e');
 
       ctx.beginPath();
       ctx.moveTo(0, C.LOGICAL_HEIGHT);
-      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 12) {
+      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 10) {
         ctx.lineTo(x, wave.getHeightAt(x));
       }
       ctx.lineTo(C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
@@ -269,28 +282,45 @@
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Subsurface shimmer lines
+      // Subsurface caustic shimmer bands
       ctx.strokeStyle = 'rgba(224, 251, 252, 0.16)';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 18) {
-        const y = wave.getHeightAt(x) + 28 + Math.sin(x * 0.03 + wave.time * 4) * 4;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      for (let band = 0; band < 2; band++) {
+        ctx.beginPath();
+        const depth = 26 + band * 34;
+        for (let x = 0; x <= C.LOGICAL_WIDTH; x += 18) {
+          const y = wave.getHeightAt(x) + depth + Math.sin(x * 0.03 + wave.time * (3.5 + band)) * 5;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
+
+      // Breaking whitecap foam & bubbles on steep wave faces
+      ctx.fillStyle = 'rgba(224, 251, 252, 0.72)';
+      for (let x = 16; x < C.LOGICAL_WIDTH - 16; x += 26) {
+        const slope = wave.getSlopeAt(x);
+        if (slope < -0.22 || (intensity > 1.25 && slope < -0.14)) {
+          const wy = wave.getHeightAt(x);
+          const r = 3.5 + Math.min(4.5, (-slope - 0.1) * 14);
+          ctx.beginPath();
+          ctx.arc(x, wy + 4, r, 0, Math.PI * 2);
+          ctx.arc(x - 8, wy + 8, r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // Glowing foam crest
       ctx.beginPath();
-      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 12) {
+      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 10) {
         const y = wave.getHeightAt(x);
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = '#e0fbfc';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 + intensity * 0.8;
       ctx.shadowColor = '#00f5d4';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 + intensity * 4;
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
