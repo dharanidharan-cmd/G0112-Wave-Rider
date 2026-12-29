@@ -420,6 +420,7 @@
         return;
       }
 
+      // Flowing neon scarf / headband trail
       if (player.trail.length > 1) {
         ctx.save();
         ctx.beginPath();
@@ -428,7 +429,7 @@
           ctx.lineTo(player.trail[i].x, player.trail[i].y);
         }
         ctx.strokeStyle = player.boostTimer > 0 ? '#ffe66d' : '#ff5e7e';
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.stroke();
@@ -439,6 +440,18 @@
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
 
+      // Balance recovery pulse ring
+      if (player.recoveryFlashTimer > 0) {
+        const p = 1 - player.recoveryFlashTimer / 0.45;
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 245, 212, ${1 - p})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -10, 24 + p * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (player.boostTimer > 0) {
         ctx.shadowColor = '#ffe66d';
         ctx.shadowBlur = 22;
@@ -448,65 +461,98 @@
       ctx.fillStyle = '#ff5e7e';
       ctx.beginPath();
       ctx.moveTo(-14, 12);
-      ctx.lineTo(-20, 20);
-      ctx.lineTo(-8, 12);
+      ctx.lineTo(-21, 21);
+      ctx.lineTo(-7, 12);
       ctx.closePath();
       ctx.fill();
 
-      // Hydro-surfboard
+      // Hydro-surfboard body
       ctx.fillStyle = '#00f5d4';
       ctx.beginPath();
-      ctx.moveTo(-26, 6);
-      ctx.quadraticCurveTo(0, 13, 30, 2);
-      ctx.lineTo(24, 10);
-      ctx.quadraticCurveTo(0, 17, -23, 11);
+      ctx.moveTo(-28, 6);
+      ctx.quadraticCurveTo(0, 14, 32, 2);
+      ctx.lineTo(25, 10);
+      ctx.quadraticCurveTo(0, 18, -24, 11);
       ctx.closePath();
       ctx.fill();
 
-      // Neon board stripe
+      // Surfboard deck pad & racing stripe
+      ctx.fillStyle = '#0b132b';
+      ctx.fillRect(-14, 6, 26, 3.5);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-18, 9);
-      ctx.quadraticCurveTo(2, 13, 22, 6);
+      ctx.moveTo(-20, 9);
+      ctx.quadraticCurveTo(2, 13, 24, 6);
       ctx.stroke();
 
-      // Surfer pose (arms react to balance)
-      const armTilt = player.balance * 6;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
+      // Articulated Surfer visually anchored to the surfboard deck
+      const crouchY = player.crouch * 7;
+      const leanX = player.balance * 4 + (player.vx / C.PLAYER_MAX_VX) * 3;
+      const hipX = 1 + leanX * 0.5;
+      const hipY = -5 + crouchY;
+      const shoulderX = 3 + leanX;
+      const shoulderY = -20 + crouchY;
+
+      // Legs (feet locked onto deck pad at (-9, 7) and (10, 5))
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 4.5;
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      // Bent knees
-      ctx.moveTo(-7, 7);
-      ctx.lineTo(-1, -6);
-      ctx.moveTo(9, 6);
-      ctx.lineTo(3, -6);
-      // Balancing arms
-      ctx.moveTo(-2, -16);
-      ctx.lineTo(-15, -18 - armTilt);
-      ctx.moveTo(6, -16);
-      ctx.lineTo(18, -19 + armTilt);
+      // Back leg
+      ctx.moveTo(-9, 7);
+      ctx.lineTo(-6 + leanX * 0.25, 0 + crouchY * 0.5);
+      ctx.lineTo(hipX - 2, hipY);
+      // Front leg
+      ctx.moveTo(10, 5);
+      ctx.lineTo(9 + leanX * 0.25, -1 + crouchY * 0.5);
+      ctx.lineTo(hipX + 3, hipY);
       ctx.stroke();
 
-      // Torso (wetsuit)
-      ctx.fillStyle = '#ffffff';
+      // Torso (wetsuit with cyan chest accent)
+      ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.moveTo(-4, -5);
-      ctx.lineTo(6, -5);
-      ctx.lineTo(10, -21);
-      ctx.lineTo(-2, -21);
+      ctx.moveTo(hipX - 5, hipY);
+      ctx.lineTo(hipX + 5, hipY);
+      ctx.lineTo(shoulderX + 6, shoulderY);
+      ctx.lineTo(shoulderX - 5, shoulderY);
       ctx.closePath();
       ctx.fill();
 
-      // Head / Helmet
+      ctx.fillStyle = '#00bbf9';
       ctx.beginPath();
-      ctx.arc(5, -28, 7, 0, Math.PI * 2);
+      ctx.moveTo(hipX - 2, hipY - 2);
+      ctx.lineTo(hipX + 4, hipY - 2);
+      ctx.lineTo(shoulderX + 4, shoulderY + 3);
+      ctx.lineTo(shoulderX - 2, shoulderY + 3);
+      ctx.closePath();
       ctx.fill();
 
-      // Visor
+      // Animated balancing arms
+      const armWave = Math.sin(player.animTime * 7) * 2.5;
+      const armTilt = player.balance * 8;
+      const recoverLift = player.recoveryFlashTimer > 0 ? -7 : 0;
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX - 3, shoulderY + 2);
+      ctx.lineTo(shoulderX - 16, shoulderY + 1 - armTilt + armWave + recoverLift);
+      ctx.moveTo(shoulderX + 4, shoulderY + 2);
+      ctx.lineTo(shoulderX + 18, shoulderY - 1 + armTilt - armWave + recoverLift);
+      ctx.stroke();
+
+      // Head & Visor
+      const headX = shoulderX + 2;
+      const headY = shoulderY - 8;
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(headX, headY, 7, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = '#0b1026';
-      ctx.fillRect(5, -30, 7, 4);
+      ctx.fillRect(headX, headY - 2.5, 7.2, 4);
 
       ctx.restore();
     }
