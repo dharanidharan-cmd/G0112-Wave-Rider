@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wave Rider — 2D Arcade</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <canvas id="gameCanvas" aria-label="Wave Rider 2D Arcade Game"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill combo-pill" id="combo-pill">
+          <span class="stat-label">COMBO</span>
+          <span id="hud-combo" class="stat-value">x1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="boost-wrap" title="Wave Boost">
+          <span class="stat-label">BOOST</span>
+          <div class="boost-bar">
+            <div id="hud-boost-fill" class="boost-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="lives-wrap" id="hud-lives" aria-label="Shields remaining"></div>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <span id="mute-icon">🔊</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P)" aria-label="Pause Game">
+          <span>⏸</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Trick / Event Toast -->
+    <div id="trick-banner" class="trick-banner hidden"></div>
+
+    <!-- Start Overlay -->
+    <section id="overlay-start" class="overlay">
+      <div class="panel">
+        <img src="assets/emblem.svg" alt="Wave Rider Emblem" class="emblem" />
+        <h1 class="title">WAVE RIDER</h1>
+        <p class="subtitle">Carve the endless neon swell. Launch off crests, chain flips, and dodge sea hazards.</p>
+
+        <div class="controls-grid">
+          <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd><span>Jump &amp; Launch</span></div>
+          <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd><span>Dive &amp; Slam</span></div>
+          <div class="control-item"><kbd>←</kbd> <kbd>→</kbd><span>Air Flip / Trim</span></div>
+          <div class="control-item"><kbd>P</kbd> / <kbd>M</kbd><span>Pause / Mute</span></div>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">RIDE THE WAVE</button>
+        <p class="best-line">High Score: <strong id="start-best">0</strong></p>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="panel compact">
+        <h2 class="overlay-title">PAUSED</h2>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay hidden">
+      <div class="panel compact">
+        <h2 class="overlay-title danger">WIPEOUT!</h2>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span>SCORE</span>
+            <strong id="final-score">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>BEST</span>
+            <strong id="final-best">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>DISTANCE</span>
+            <strong id="final-dist">0 m</strong>
+          </div>
+          <div class="summary-card">
+            <span>FLIPS</span>
+            <strong id="final-flips">0</strong>
+          </div>
+        </div>
+        <p id="new-record-badge" class="record-badge hidden">★ NEW HIGH SCORE ★</p>
+        <button id="btn-restart" class="primary-btn" type="button">RIDE AGAIN</button>
+      </div>
+    </section>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <button id="touch-dive" class="touch-btn" type="button">DIVE / FLIP</button>
+      <button id="touch-jump" class="touch-btn accent" type="button">JUMP</button>
+    </div>
+  </div>
+
+  <!-- Modular Game Scripts -->
+  <script defer src="js/constants.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/wave.js"></script>
+  <script defer src="js/particles.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>

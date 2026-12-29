@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90">
+  <defs>
+    <linearGradient id="emSun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe66d"/>
+      <stop offset="50%" stop-color="#ff5e7e"/>
+      <stop offset="100%" stop-color="#9b5de5"/>
+    </linearGradient>
+    <linearGradient id="emWave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00f5d4"/>
+      <stop offset="50%" stop-color="#00bbf9"/>
+      <stop offset="100%" stop-color="#4361ee"/>
+    </linearGradient>
+  </defs>
+  <circle cx="80" cy="42" r="30" fill="url(#emSun)" opacity="0.92"/>
+  <rect x="46" y="42" width="68" height="3" fill="#0b1026" opacity="0.45"/>
+  <rect x="48" y="49" width="64" height="3.5" fill="#0b1026" opacity="0.55"/>
+  <rect x="53" y="56" width="54" height="4" fill="#0b1026" opacity="0.65"/>
+  <path d="M10 66 Q38 36 74 58 T150 48 L150 86 L10 86 Z" fill="url(#emWave)"/>
+  <path d="M10 66 Q38 36 74 58 T150 48" fill="none" stroke="#e0fbfc" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M58 46 L76 40 L72 48 Z" fill="#ffffff"/>
+</svg>
