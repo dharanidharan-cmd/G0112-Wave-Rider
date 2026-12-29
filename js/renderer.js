@@ -18,9 +18,9 @@
   }
 
   const PALETTES = [
-    { skyTop: '#16113a', skyMid: '#4c1d57', skyBot: '#ff6b6b', sunTop: '#fff3b0', sunBot: '#ff5e7e' }, // Sunset
-    { skyTop: '#070b1f', skyMid: '#181848', skyBot: '#6a2c70', sunTop: '#ffd166', sunBot: '#f72585' }, // Neon Night
-    { skyTop: '#0f2042', skyMid: '#1b4965', skyBot: '#62b6cb', sunTop: '#fff8d6', sunBot: '#ffb703' }, // Coastal Dawn
+    { skyTop: '#16113a', skyMid: '#4c1d57', skyBot: '#ff6b6b', sunTop: '#fff3b0', sunBot: '#ff5e7e' },
+    { skyTop: '#070b1f', skyMid: '#181848', skyBot: '#6a2c70', sunTop: '#ffd166', sunBot: '#f72585' },
+    { skyTop: '#0f2042', skyMid: '#1b4965', skyBot: '#62b6cb', sunTop: '#fff8d6', sunBot: '#ffb703' },
   ];
 
   class Renderer {
@@ -31,13 +31,25 @@
       this.shakeTime = 0;
       this.shakeMag = 0;
 
-      // Pre-generate starfield
       this.stars = Array.from({ length: 55 }, () => ({
         x: Math.random() * C.LOGICAL_WIDTH,
-        y: Math.random() * (C.LOGICAL_HEIGHT * 0.55),
+        y: Math.random() * (C.LOGICAL_HEIGHT * 0.5),
         r: 0.8 + Math.random() * 1.8,
         phase: Math.random() * Math.PI * 2,
       }));
+
+      this.clouds = Array.from({ length: 7 }, (_, i) => ({
+        x: i * 220 + Math.random() * 80,
+        y: 65 + (i % 3) * 52 + Math.random() * 20,
+        scale: 0.7 + Math.random() * 0.65,
+        speed: 14 + Math.random() * 18,
+      }));
+
+      this.islands = [
+        { x: 240, width: 230, height: 68, hasPalms: true, speedMult: 0.055 },
+        { x: 760, width: 300, height: 92, hasPalms: true, speedMult: 0.075 },
+        { x: 1180, width: 190, height: 56, hasPalms: false, speedMult: 0.045 },
+      ];
     }
 
     resize() {
@@ -77,12 +89,17 @@
       }
 
       this._drawSkyAndSun(ctx, state.wave.scrollDistance, state.wave.time);
-      this._drawParallaxMountains(ctx, state.wave.scrollDistance);
+      this._drawClouds(ctx, state.wave.time, dt);
+      this._drawIslands(ctx, state.wave.scrollDistance, state.wave.time);
       this._drawBackWave(ctx, state.wave);
       this._drawMainWave(ctx, state.wave);
       this._drawEntities(ctx, state.entities.items);
       this._drawPlayer(ctx, state.player);
       this._drawParticles(ctx, state.particles.items);
+
+      if (state.player.boostTimer > 0) {
+        this._drawSpeedLines(ctx, state.wave.time);
+      }
 
       ctx.restore();
     }
@@ -103,19 +120,17 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
 
-      // Stars
       for (const s of this.stars) {
-        const alpha = 0.25 + 0.45 * Math.sin(time * 2 + s.phase);
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.08, alpha)})`;
+        const alpha = 0.22 + 0.42 * Math.sin(time * 2 + s.phase);
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.06, alpha)})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Synthwave Sun
-      const sunX = C.LOGICAL_WIDTH * 0.72;
-      const sunY = 195;
-      const sunR = 105;
+      const sunX = C.LOGICAL_WIDTH * 0.74;
+      const sunY = 190;
+      const sunR = 102;
       const sunGrad = ctx.createLinearGradient(sunX, sunY - sunR, sunX, sunY + sunR);
       sunGrad.addColorStop(0, lerpColor(p1.sunTop, p2.sunTop, t));
       sunGrad.addColorStop(1, lerpColor(p1.sunBot, p2.sunBot, t));
@@ -127,7 +142,6 @@
       ctx.fill();
       ctx.clip();
 
-      // Horizontal scanline cutouts on lower half of sun
       ctx.fillStyle = lerpColor(p1.skyMid, p2.skyMid, t);
       for (let i = 0; i < 6; i++) {
         const y = sunY + 12 + i * 16;
@@ -137,23 +151,97 @@
       ctx.restore();
     }
 
-    _drawParallaxMountains(ctx, dist) {
-      const offset = (dist * 0.08) % C.LOGICAL_WIDTH;
-      ctx.fillStyle = 'rgba(13, 18, 46, 0.55)';
-      ctx.beginPath();
-      ctx.moveTo(0, C.LOGICAL_HEIGHT);
-      for (let x = -100; x <= C.LOGICAL_WIDTH + 100; x += 60) {
-        const wx = x + offset;
-        const h = 350 + Math.sin(wx * 0.0045) * 48 + Math.cos(wx * 0.011) * 24;
-        ctx.lineTo(x, h);
+    _drawClouds(ctx, time, dt) {
+      for (const c of this.clouds) {
+        c.x -= c.speed * dt;
+        if (c.x < -180) {
+          c.x = C.LOGICAL_WIDTH + 160;
+        }
+        const bobY = c.y + Math.sin(time * 0.8 + c.x * 0.01) * 3;
+
+        ctx.save();
+        ctx.translate(c.x, bobY);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.arc(28, -8, 32, 0, Math.PI * 2);
+        ctx.arc(60, 0, 24, 0, Math.PI * 2);
+        ctx.arc(30, 8, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.lineTo(C.LOGICAL_WIDTH, C.LOGICAL_HEIGHT);
-      ctx.closePath();
-      ctx.fill();
+    }
+
+    _drawIslands(ctx, dist, time) {
+      const horizonY = C.WAVE_BASE_Y - 12;
+
+      for (const isl of this.islands) {
+        const span = C.LOGICAL_WIDTH + 480;
+        const ix = (((isl.x - dist * isl.speedMult) % span) + span) % span - 240;
+
+        ctx.save();
+        ctx.translate(ix, horizonY);
+
+        // Island silhouette
+        ctx.fillStyle = 'rgba(18, 26, 62, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(-isl.width * 0.5, 20);
+        ctx.quadraticCurveTo(-isl.width * 0.18, -isl.height, 0, -isl.height * 0.92);
+        ctx.quadraticCurveTo(isl.width * 0.25, -isl.height * 0.75, isl.width * 0.5, 20);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sandy shore highlight
+        ctx.fillStyle = 'rgba(255, 214, 138, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(0, 6, isl.width * 0.42, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Palm trees
+        if (isl.hasPalms) {
+          this._drawPalmTree(ctx, -18, -isl.height * 0.85, 0.95, time);
+          this._drawPalmTree(ctx, 22, -isl.height * 0.72, 0.75, time + 1.2);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    _drawPalmTree(ctx, x, y, scale, time) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      const sway = Math.sin(time * 2.1) * 3;
+
+      ctx.strokeStyle = 'rgba(26, 36, 78, 0.88)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.quadraticCurveTo(4 + sway * 0.5, -10, 8 + sway, -30);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(16, 46, 68, 0.88)';
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI + (i / 4) * Math.PI + sway * 0.02;
+        ctx.beginPath();
+        ctx.ellipse(
+          8 + sway + Math.cos(ang) * 12,
+          -30 + Math.sin(ang) * 6,
+          14,
+          4,
+          ang,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     _drawBackWave(ctx, wave) {
-      ctx.fillStyle = 'rgba(0, 119, 182, 0.42)';
+      ctx.fillStyle = 'rgba(0, 119, 182, 0.45)';
       ctx.beginPath();
       ctx.moveTo(0, C.LOGICAL_HEIGHT);
       for (let x = 0; x <= C.LOGICAL_WIDTH; x += 24) {
@@ -181,6 +269,17 @@
       ctx.fillStyle = grad;
       ctx.fill();
 
+      // Subsurface shimmer lines
+      ctx.strokeStyle = 'rgba(224, 251, 252, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= C.LOGICAL_WIDTH; x += 18) {
+        const y = wave.getHeightAt(x) + 28 + Math.sin(x * 0.03 + wave.time * 4) * 4;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
       // Glowing foam crest
       ctx.beginPath();
       for (let x = 0; x <= C.LOGICAL_WIDTH; x += 12) {
@@ -199,7 +298,34 @@
     _drawEntities(ctx, items) {
       for (const e of items) {
         ctx.save();
-        if (e.kind === 'orb') {
+        if (e.kind === 'marker') {
+          const y = e.y + (e.bobOffset || 0);
+          ctx.translate(e.x, y);
+
+          // Glowing marker pole & pennant
+          ctx.strokeStyle = e.passed ? '#94a3b8' : '#00f5d4';
+          ctx.lineWidth = 4;
+          ctx.shadowColor = e.passed ? 'transparent' : '#00f5d4';
+          ctx.shadowBlur = e.passed ? 0 : 12;
+          ctx.beginPath();
+          ctx.moveTo(0, 44);
+          ctx.lineTo(0, -34);
+          ctx.stroke();
+
+          ctx.fillStyle = e.passed ? '#64748b' : '#ffe66d';
+          ctx.beginPath();
+          ctx.moveTo(2, -34);
+          ctx.lineTo(34, -22);
+          ctx.lineTo(2, -10);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(e.label, 0, -42);
+        } else if (e.kind === 'orb') {
           ctx.translate(e.x, e.y);
           ctx.shadowColor = '#ffe66d';
           ctx.shadowBlur = 14;
@@ -290,12 +416,10 @@
     }
 
     _drawPlayer(ctx, player) {
-      // Blink when invulnerable
       if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0) {
         return;
       }
 
-      // Flowing neon scarf trail
       if (player.trail.length > 1) {
         ctx.save();
         ctx.beginPath();
@@ -315,35 +439,58 @@
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
 
-      // Boost aura
       if (player.boostTimer > 0) {
         ctx.shadowColor = '#ffe66d';
-        ctx.shadowBlur = 20;
+        ctx.shadowBlur = 22;
       }
 
-      // Hydro-board
-      ctx.fillStyle = '#00f5d4';
+      // Surfboard fin
+      ctx.fillStyle = '#ff5e7e';
       ctx.beginPath();
-      ctx.moveTo(-24, 6);
-      ctx.quadraticCurveTo(0, 13, 28, 3);
-      ctx.lineTo(22, 10);
-      ctx.quadraticCurveTo(0, 17, -22, 11);
+      ctx.moveTo(-14, 12);
+      ctx.lineTo(-20, 20);
+      ctx.lineTo(-8, 12);
       ctx.closePath();
       ctx.fill();
 
-      // Surfer silhouette
-      ctx.fillStyle = '#ffffff';
-      // Legs
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#ffffff';
+      // Hydro-surfboard
+      ctx.fillStyle = '#00f5d4';
       ctx.beginPath();
-      ctx.moveTo(-6, 7);
-      ctx.lineTo(-2, -6);
-      ctx.moveTo(8, 6);
-      ctx.lineTo(3, -6);
+      ctx.moveTo(-26, 6);
+      ctx.quadraticCurveTo(0, 13, 30, 2);
+      ctx.lineTo(24, 10);
+      ctx.quadraticCurveTo(0, 17, -23, 11);
+      ctx.closePath();
+      ctx.fill();
+
+      // Neon board stripe
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, 9);
+      ctx.quadraticCurveTo(2, 13, 22, 6);
       ctx.stroke();
 
-      // Torso
+      // Surfer pose (arms react to balance)
+      const armTilt = player.balance * 6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      // Bent knees
+      ctx.moveTo(-7, 7);
+      ctx.lineTo(-1, -6);
+      ctx.moveTo(9, 6);
+      ctx.lineTo(3, -6);
+      // Balancing arms
+      ctx.moveTo(-2, -16);
+      ctx.lineTo(-15, -18 - armTilt);
+      ctx.moveTo(6, -16);
+      ctx.lineTo(18, -19 + armTilt);
+      ctx.stroke();
+
+      // Torso (wetsuit)
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(-4, -5);
       ctx.lineTo(6, -5);
@@ -354,12 +501,12 @@
 
       // Head / Helmet
       ctx.beginPath();
-      ctx.arc(5, -27, 7, 0, Math.PI * 2);
+      ctx.arc(5, -28, 7, 0, Math.PI * 2);
       ctx.fill();
 
       // Visor
       ctx.fillStyle = '#0b1026';
-      ctx.fillRect(5, -29, 7, 4);
+      ctx.fillRect(5, -30, 7, 4);
 
       ctx.restore();
     }
@@ -374,6 +521,21 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+    }
+
+    _drawSpeedLines(ctx, time) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 230, 109, 0.22)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const y = ((i * 97 + time * 140) % C.LOGICAL_HEIGHT);
+        const x = C.LOGICAL_WIDTH - ((time * 1600 + i * 240) % (C.LOGICAL_WIDTH + 200));
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 120, y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 

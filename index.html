@@ -11,9 +11,9 @@
   <div id="game-shell" class="game-shell">
     <canvas id="gameCanvas" aria-label="Wave Rider 2D Arcade Game"></canvas>
 
-    <!-- In-Game HUD -->
+    <!-- Professional In-Game HUD -->
     <header id="hud" class="hud hidden" aria-live="polite">
-      <div class="hud-left">
+      <div class="hud-group hud-left">
         <div class="stat-pill">
           <span class="stat-label">SCORE</span>
           <span id="hud-score" class="stat-value">0</span>
@@ -23,21 +23,43 @@
           <span id="hud-combo" class="stat-value">x1</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">BEST</span>
-          <span id="hud-best" class="stat-value">0</span>
+          <span class="stat-label">TIMER</span>
+          <span id="hud-timer" class="stat-value">00:00</span>
+        </div>
+        <div class="stat-pill accent-pill">
+          <span class="stat-label">LEVEL</span>
+          <span id="hud-level" class="stat-value">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">MARKERS</span>
+          <span id="hud-markers" class="stat-value">0</span>
         </div>
       </div>
 
-      <div class="hud-center">
-        <div class="boost-wrap" title="Wave Boost">
-          <span class="stat-label">BOOST</span>
-          <div class="boost-bar">
-            <div id="hud-boost-fill" class="boost-fill"></div>
+      <div class="hud-group hud-center">
+        <div class="meter-card" title="Surfer Balance">
+          <div class="meter-head">
+            <span class="stat-label">BALANCE</span>
+            <span id="hud-balance-state" class="meter-tag">STEADY</span>
+          </div>
+          <div class="balance-track">
+            <div class="balance-safe-zone"></div>
+            <div id="hud-balance-needle" class="balance-needle"></div>
+          </div>
+        </div>
+
+        <div class="meter-card" title="Wave Energy (Shift / Boost)">
+          <div class="meter-head">
+            <span class="stat-label">ENERGY</span>
+            <span id="hud-energy-pct" class="meter-tag">100%</span>
+          </div>
+          <div class="energy-bar">
+            <div id="hud-energy-fill" class="energy-fill"></div>
           </div>
         </div>
       </div>
 
-      <div class="hud-right">
+      <div class="hud-group hud-right">
         <div class="lives-wrap" id="hud-lives" aria-label="Shields remaining"></div>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
           <span id="mute-icon">🔊</span>
@@ -48,25 +70,75 @@
       </div>
     </header>
 
-    <!-- Trick / Event Toast -->
+    <!-- Trick / Level / Marker Toast -->
     <div id="trick-banner" class="trick-banner hidden"></div>
 
-    <!-- Start Overlay -->
+    <!-- Title Screen Overlay -->
     <section id="overlay-start" class="overlay">
-      <div class="panel">
-        <img src="assets/emblem.svg" alt="Wave Rider Emblem" class="emblem" />
+      <div class="panel title-panel">
+        <img src="assets/emblem.svg" alt="Wave Rider Emblem" class="emblem float-anim" />
+        <p class="arcade-kicker">ENDLESS OCEAN ARCADE</p>
         <h1 class="title">WAVE RIDER</h1>
-        <p class="subtitle">Carve the endless neon swell. Launch off crests, chain flips, and dodge sea hazards.</p>
+        <p class="subtitle">Carve tropical swells, pass ocean markers, master your balance, and chain 360° air flips.</p>
 
-        <div class="controls-grid">
-          <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd><span>Jump &amp; Launch</span></div>
-          <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd><span>Dive &amp; Slam</span></div>
-          <div class="control-item"><kbd>←</kbd> <kbd>→</kbd><span>Air Flip / Trim</span></div>
-          <div class="control-item"><kbd>P</kbd> / <kbd>M</kbd><span>Pause / Mute</span></div>
+        <div class="menu-actions">
+          <button id="btn-start" class="primary-btn full-btn" type="button">PLAY GAME</button>
+          <div class="menu-secondary-row">
+            <button id="btn-instructions" class="secondary-btn" type="button">INSTRUCTIONS</button>
+            <button id="btn-settings" class="secondary-btn" type="button">SETTINGS</button>
+          </div>
         </div>
 
-        <button id="btn-start" class="primary-btn" type="button">RIDE THE WAVE</button>
         <p class="best-line">High Score: <strong id="start-best">0</strong></p>
+      </div>
+    </section>
+
+    <!-- Instructions Modal -->
+    <section id="overlay-instructions" class="overlay hidden">
+      <div class="panel">
+        <h2 class="overlay-title">INSTRUCTIONS</h2>
+        <div class="controls-grid">
+          <div class="control-item"><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd><span>Jump &amp; Launch off crests</span></div>
+          <div class="control-item"><kbd>↓</kbd> / <kbd>S</kbd><span>Dive &amp; Downslope Slam</span></div>
+          <div class="control-item"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd><span>Balance Trim &amp; Air Flip</span></div>
+          <div class="control-item"><kbd>Shift</kbd> / <kbd>E</kbd><span>Spend Energy for Boost</span></div>
+        </div>
+        <div class="tips-list">
+          <p><strong>Markers:</strong> Pass through glowing ocean buoy gates to score bonus points and recharge Energy.</p>
+          <p><strong>Balance:</strong> Keep the Balance needle in the cyan zone for smooth landings and combo multipliers.</p>
+          <p><strong>Hazards:</strong> Avoid Sea Mines, Reef Buoys, and Sky Drones—or smash through them while Boosting!</p>
+        </div>
+        <button id="btn-instructions-back" class="primary-btn" type="button">BACK</button>
+      </div>
+    </section>
+
+    <!-- Settings Modal -->
+    <section id="overlay-settings" class="overlay hidden">
+      <div class="panel compact">
+        <h2 class="overlay-title">SETTINGS</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Sound Effects (SFX)</span>
+            <input id="set-sfx" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Screen Shake</span>
+            <input id="set-shake" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>High-Detail Particles</span>
+            <input id="set-particles" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Difficulty</span>
+            <select id="set-difficulty" class="setting-select">
+              <option value="chill">Chill</option>
+              <option value="arcade" selected>Arcade</option>
+              <option value="pro">Pro Swell</option>
+            </select>
+          </label>
+        </div>
+        <button id="btn-settings-back" class="primary-btn" type="button">SAVE &amp; BACK</button>
       </div>
     </section>
 
@@ -78,6 +150,7 @@
           <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
         </div>
+        <button id="btn-home-pause" class="text-btn" type="button">Return to Title Screen</button>
       </div>
     </section>
 
@@ -95,22 +168,26 @@
             <strong id="final-best">0</strong>
           </div>
           <div class="summary-card">
-            <span>DISTANCE</span>
-            <strong id="final-dist">0 m</strong>
+            <span>TIME / LEVEL</span>
+            <strong id="final-time-lvl">00:00 · LV 1</strong>
           </div>
           <div class="summary-card">
-            <span>FLIPS</span>
-            <strong id="final-flips">0</strong>
+            <span>MARKERS / FLIPS</span>
+            <strong id="final-markers-flips">0 · 0</strong>
           </div>
         </div>
         <p id="new-record-badge" class="record-badge hidden">★ NEW HIGH SCORE ★</p>
-        <button id="btn-restart" class="primary-btn" type="button">RIDE AGAIN</button>
+        <div class="btn-row">
+          <button id="btn-restart" class="primary-btn" type="button">RIDE AGAIN</button>
+          <button id="btn-home-gameover" class="secondary-btn" type="button">TITLE</button>
+        </div>
       </div>
     </section>
 
     <!-- Mobile Touch Controls -->
     <div id="touch-controls" class="touch-controls hidden">
       <button id="touch-dive" class="touch-btn" type="button">DIVE / FLIP</button>
+      <button id="touch-boost" class="touch-btn gold" type="button">BOOST</button>
       <button id="touch-jump" class="touch-btn accent" type="button">JUMP</button>
     </div>
   </div>
