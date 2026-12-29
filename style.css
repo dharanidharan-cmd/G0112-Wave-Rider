@@ -134,36 +134,20 @@ html, body {
   color: var(--accent-2);
 }
 
-.balance-track {
-  position: relative;
+.balance-fill {
   width: 100%;
-  height: 8px;
-  background: rgba(255, 94, 126, 0.25);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.balance-safe-zone {
-  position: absolute;
-  left: 28%;
-  width: 44%;
   height: 100%;
-  background: rgba(0, 245, 212, 0.32);
-  border-left: 1px solid rgba(0, 245, 212, 0.6);
-  border-right: 1px solid rgba(0, 245, 212, 0.6);
+  background: linear-gradient(90deg, #00f5d4, #38bdf8);
+  border-radius: 999px;
+  transition: width 0.08s linear, background 0.15s ease;
 }
 
-.balance-needle {
-  position: absolute;
-  top: -1px;
-  left: 50%;
-  width: 8px;
-  height: 10px;
-  transform: translateX(-50%);
-  background: #ffffff;
-  border-radius: 999px;
-  box-shadow: 0 0 8px #00f5d4;
-  transition: left 0.06s linear;
+.balance-fill.mid {
+  background: linear-gradient(90deg, #f59e0b, #ffe66d);
+}
+
+.balance-fill.low {
+  background: linear-gradient(90deg, #ff2a6d, #ff5e7e);
 }
 
 .energy-bar {

@@ -13,8 +13,8 @@
   const hudTimer = document.getElementById('hud-timer');
   const hudLevel = document.getElementById('hud-level');
   const hudMarkers = document.getElementById('hud-markers');
-  const hudBalanceNeedle = document.getElementById('hud-balance-needle');
-  const hudBalanceState = document.getElementById('hud-balance-state');
+  const hudBalanceFill = document.getElementById('hud-balance-fill');
+  const hudBalanceVal = document.getElementById('hud-balance-val');
   const hudEnergyFill = document.getElementById('hud-energy-fill');
   const hudEnergyPct = document.getElementById('hud-energy-pct');
   const hudLives = document.getElementById('hud-lives');
@@ -302,11 +302,12 @@
     hudLevel.textContent = String(level);
     hudMarkers.textContent = String(markersPassed);
 
-    const needlePct = 50 + player.balance * 40;
-    hudBalanceNeedle.style.left = `${Math.max(8, Math.min(92, needlePct))}%`;
-    const steady = Math.abs(player.balance) < 0.45;
-    hudBalanceState.textContent = steady ? 'STEADY' : 'TILT';
-    hudBalanceState.classList.toggle('warn', !steady);
+    const bal = Math.round(player.balance);
+    hudBalanceFill.style.width = `${bal}%`;
+    hudBalanceVal.textContent = `${bal}%`;
+    hudBalanceFill.classList.toggle('mid', bal < 65 && bal >= 30);
+    hudBalanceFill.classList.toggle('low', bal < 30);
+    hudBalanceVal.classList.toggle('warn', bal < 30);
 
     const energyPct = Math.round((player.energy / C.ENERGY_MAX) * 100);
     hudEnergyFill.style.width = `${energyPct}%`;
@@ -372,6 +373,16 @@
           score += 80 * combo;
           audio.playBoost();
           showBanner('WAVE CARVE BOOST!');
+        },
+        onBalanceWipeout() {
+          combo = 1;
+          comboTimer = 0;
+          updateLivesHUD();
+          maybeShake(12, 0.35);
+          showBanner('BALANCE WIPEOUT!');
+          if (player.lives <= 0) {
+            triggerGameOver();
+          }
         },
       },
       settings.particles

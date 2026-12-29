@@ -517,8 +517,10 @@
       ctx.stroke();
 
       // Articulated Surfer visually anchored to the surfboard deck
-      const crouchY = player.crouch * 7;
-      const leanX = player.balance * 4 + (player.vx / C.PLAYER_MAX_VX) * 3;
+      const wobble = player.balance < 35 ? Math.sin(player.animTime * 24) * ((35 - player.balance) / 35) * 4 : 0;
+      const wipeoutOffset = player.wipeoutTimer > 0.7 ? Math.sin(player.animTime * 18) * 6 : 0;
+      const crouchY = player.crouch * 7 + (player.wipeoutTimer > 0 && player.wipeoutTimer <= 0.7 ? 5 : 0);
+      const leanX = player.balanceTilt * 5 + (player.vx / C.PLAYER_MAX_VX) * 3 + wobble + wipeoutOffset;
       const hipX = 1 + leanX * 0.5;
       const hipY = -5 + crouchY;
       const shoulderX = 3 + leanX;
@@ -561,8 +563,8 @@
 
       // Animated balancing arms
       const armWave = Math.sin(player.animTime * 7) * 2.5;
-      const armTilt = player.balance * 8;
-      const recoverLift = player.recoveryFlashTimer > 0 ? -7 : 0;
+      const armTilt = player.balanceTilt * 8 + wobble * 1.4;
+      const recoverLift = player.recoveryFlashTimer > 0 || (player.wipeoutTimer > 0 && player.wipeoutTimer <= 0.7) ? -7 : 0;
 
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 3.8;

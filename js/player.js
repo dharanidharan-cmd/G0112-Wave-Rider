@@ -23,9 +23,11 @@
       this.boostTimer = 0;
       this.lives = C.MAX_LIVES;
 
-      // Energy, Balance, Wave Momentum & Animation
+      // Energy, Balance (0..100), Wave Momentum & Animation
       this.energy = C.ENERGY_MAX;
-      this.balance = 0; // -1 (back tilt) .. 0 (steady) .. +1 (forward tilt)
+      this.balance = 100; // 0 (wipeout) .. 100 (perfect stability)
+      this.balanceTilt = 0; // -1 (back tilt) .. 0 (steady) .. +1 (forward tilt)
+      this.wipeoutTimer = 0; // > 0 during wipeout tumble + recovery animation
       this.waveMomentum = 0; // -120..+310 forward wave-riding momentum
       this.recoveryFlashTimer = 0;
       this.recoveryCooldown = 0;
@@ -58,8 +60,9 @@
     }
 
     recoverBalance(audio, wave) {
-      if (this.recoveryCooldown > 0) return false;
-      this.balance *= 0.15;
+      if (this.recoveryCooldown > 0 || this.wipeoutTimer > 0) return false;
+      this.balance = Math.min(100, this.balance + 28);
+      this.balanceTilt *= 0.15;
       this.recoveryFlashTimer = 0.45;
       this.recoveryCooldown = 0.35;
 
@@ -82,6 +85,37 @@
       if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
       if (this.recoveryFlashTimer > 0) this.recoveryFlashTimer = Math.max(0, this.recoveryFlashTimer - dt);
       if (this.recoveryCooldown > 0) this.recoveryCooldown = Math.max(0, this.recoveryCooldown - dt);
+
+      // Handle active wipeout + recovery animation
+      if (this.wipeoutTimer > 0) {
+        this.wipeoutTimer = Math.max(0, this.wipeoutTimer - dt);
+        const waveY = wave.getHeightAt(this.x);
+        const waveAngle = wave.getAngleAt(this.x);
+        this.onWave = true;
+        this.y = waveY - 10;
+        this.vy = 0;
+        this.waveMomentum *= Math.max(0, 1 - 4 * dt);
+
+        if (this.wipeoutTimer > 0.7) {
+          // Tumble phase
+          this.angle += 9.5 * dt;
+          if (highParticles && Math.random() < 0.65) {
+            particles.emitSplash(this.x, waveY, 0.8);
+          }
+        } else {
+          // Recovery pull-up phase
+          this.angle += (waveAngle - this.angle) * Math.min(1, 10 * dt);
+          this.balance = Math.min(80, this.balance + 115 * dt);
+          this.balanceTilt *= Math.max(0, 1 - 8 * dt);
+        }
+
+        if (this.wipeoutTimer === 0) {
+          this.balance = 80;
+          this.balanceTilt = 0;
+          this.recoveryFlashTimer = 0.45;
+        }
+        return;
+      }
 
       this.addEnergy(C.ENERGY_PASSIVE_REGEN * dt);
 
@@ -109,14 +143,41 @@
       const waveY = wave.getHeightAt(this.x);
       const waveAngle = wave.getAngleAt(this.x);
       const slope = wave.getSlopeAt(this.x);
+      const waveIntensity = wave.getIntensity ? wave.getIntensity() : 1;
 
-      // Update balance (-1..1) from wave slope, directional lean, and recovery state
+      // Update balanceTilt (-1..1) from wave slope, directional lean, and recovery state
       const leanFactor = (this.vx / C.PLAYER_MAX_VX) * 0.48;
-      const targetBalance = this.onWave
+      const targetTilt = this.onWave
         ? Math.max(-1, Math.min(1, slope * 1.45 + leanFactor))
         : Math.max(-1, Math.min(1, Math.sin(this.angle - waveAngle)));
-      const balanceResponsiveness = this.recoveryFlashTimer > 0 ? 18 : 8;
-      this.balance += (targetBalance - this.balance) * Math.min(1, balanceResponsiveness * dt);
+      const tiltResponsiveness = this.recoveryFlashTimer > 0 ? 18 : 8;
+      this.balanceTilt += (targetTilt - this.balanceTilt) * Math.min(1, tiltResponsiveness * dt);
+
+      // Update 0..100 balanceScore based on wave intensity, steepness, and directional correction
+      if (this.onWave) {
+        const instability = Math.max(0, (waveIntensity - 0.85) * 14 + Math.abs(slope) * 26 + Math.abs(this.balanceTilt) * 12);
+        // Directional counter-lean (steering against the slope or stabilizing when flat) restores balance
+        const counterCorrect = (hDir !== 0 && Math.sign(hDir) !== Math.sign(slope)) ? 22 : (Math.abs(slope) < 0.14 ? 9 : 0);
+        this.balance += (counterCorrect - instability) * dt;
+      } else {
+        // Airborne tilt slightly drains balance if heavily rotated
+        const airDrain = Math.abs(this.balanceTilt) > 0.65 ? 8 : 0;
+        this.balance -= airDrain * dt;
+      }
+      this.balance = Math.max(0, Math.min(100, this.balance));
+
+      // Trigger wipeout when balance hits 0
+      if (this.balance <= 0 && this.invulnTimer <= 0) {
+        this.wipeoutTimer = 1.4;
+        this.lives -= 1;
+        this.invulnTimer = 2.0;
+        if (highParticles) particles.emitSplash(this.x, waveY, 2.0);
+        if (audio) audio.playHit();
+        if (callbacks && callbacks.onBalanceWipeout) {
+          callbacks.onBalanceWipeout();
+        }
+        return;
+      }
 
       // Smooth surfing crouch animation (deepens when carving/diving)
       const targetCrouch = input.dive
