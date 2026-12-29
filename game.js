@@ -1,10 +1,11 @@
 (function (global) {
+  
   'use strict';
-
   const { CONSTANTS: C, SoundEngine, WaveSystem, ParticleSystem, EntityManager, Player, Renderer } =
     global.WaveRider;
 
   // DOM Elements
+  
   const canvas = document.getElementById('gameCanvas');
   const hud = document.getElementById('hud');
   const scorePill = document.getElementById('score-pill');
