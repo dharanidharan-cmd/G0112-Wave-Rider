@@ -96,7 +96,7 @@
       this._drawMainWave(ctx, state.wave);
       this._drawEntities(ctx, state.entities.items);
       this._drawPlayer(ctx, state.player);
-      this._drawParticles(ctx, state.particles.items);
+      this._drawParticles(ctx, state.particles);
 
       if (state.player.boostTimer > 0) {
         this._drawSpeedLines(ctx, state.wave.time);
@@ -329,32 +329,38 @@
       for (const e of items) {
         ctx.save();
         if (e.kind === 'marker') {
-          const y = e.y + (e.bobOffset || 0);
-          ctx.translate(e.x, y);
+          ctx.translate(e.x, e.y);
 
-          // Glowing marker pole & pennant
-          ctx.strokeStyle = e.passed ? '#94a3b8' : '#00f5d4';
-          ctx.lineWidth = 4;
-          ctx.shadowColor = e.passed ? 'transparent' : '#00f5d4';
-          ctx.shadowBlur = e.passed ? 0 : 12;
+          // Outer rotating diamond/star collectible marker
+          ctx.save();
+          ctx.rotate(e.rotation);
+          ctx.shadowColor = '#00f5d4';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = '#00f5d4';
+          ctx.fillStyle = 'rgba(0, 245, 212, 0.22)';
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(0, 44);
-          ctx.lineTo(0, -34);
-          ctx.stroke();
-
-          ctx.fillStyle = e.passed ? '#64748b' : '#ffe66d';
-          ctx.beginPath();
-          ctx.moveTo(2, -34);
-          ctx.lineTo(34, -22);
-          ctx.lineTo(2, -10);
+          const r = e.radius;
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.72, 0);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.72, 0);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
 
-          ctx.shadowBlur = 0;
+          // Inner spinning core
+          ctx.rotate(-e.rotation * 2);
+          ctx.fillStyle = '#ffe66d';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(e.label, 0, -42);
+          ctx.fillText(e.label, 0, -e.radius - 8);
         } else if (e.kind === 'orb') {
           ctx.translate(e.x, e.y);
           ctx.shadowColor = '#ffe66d';
@@ -393,6 +399,82 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('+', 0, 1);
+        } else if (e.kind === 'rock') {
+          ctx.translate(e.x, e.y + (e.bobOffset || 0));
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-24, 22);
+          ctx.lineTo(-16, -14);
+          ctx.lineTo(-3, -24);
+          ctx.lineTo(12, -16);
+          ctx.lineTo(24, 22);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Rock highlight facet
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(-3, -24);
+          ctx.lineTo(12, -16);
+          ctx.lineTo(2, 10);
+          ctx.closePath();
+          ctx.fill();
+        } else if (e.kind === 'debris') {
+          ctx.translate(e.x, e.y + (e.bobOffset || 0));
+          ctx.rotate(e.tilt || 0);
+          ctx.fillStyle = '#8d5524';
+          ctx.strokeStyle = '#c68642';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-e.halfW, -e.halfH, e.halfW * 2, e.halfH * 2, 4);
+          ctx.fill();
+          ctx.stroke();
+          // Wood grain lines
+          ctx.strokeStyle = 'rgba(60, 30, 10, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-e.halfW + 6, -2);
+          ctx.lineTo(e.halfW - 10, -2);
+          ctx.moveTo(-e.halfW + 12, 3);
+          ctx.lineTo(e.halfW - 6, 3);
+          ctx.stroke();
+        } else if (e.kind === 'barrier') {
+          ctx.translate(e.x, e.y + (e.bobOffset || 0));
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-e.halfW, -e.halfH, e.halfW * 2, e.halfH * 2, 5);
+          ctx.fill();
+          ctx.stroke();
+          // Hazard stripes
+          ctx.fillStyle = '#ffe66d';
+          ctx.fillRect(-e.halfW + 2, -12, e.halfW * 2 - 4, 7);
+          ctx.fillRect(-e.halfW + 2, 5, e.halfW * 2 - 4, 7);
+        } else if (e.kind === 'dangerZone') {
+          ctx.translate(e.x, e.y);
+          const pulse = 0.45 + 0.25 * Math.sin(e.age * 8);
+          const dzGrad = ctx.createLinearGradient(-e.halfW, 0, e.halfW, 0);
+          dzGrad.addColorStop(0, 'rgba(255, 42, 109, 0)');
+          dzGrad.addColorStop(0.2, `rgba(255, 42, 109, ${pulse})`);
+          dzGrad.addColorStop(0.8, `rgba(255, 94, 126, ${pulse})`);
+          dzGrad.addColorStop(1, 'rgba(255, 42, 109, 0)');
+          ctx.fillStyle = dzGrad;
+          ctx.fillRect(-e.halfW, -e.halfH, e.halfW * 2, e.halfH * 2);
+
+          // Turbulent danger ripples
+          ctx.strokeStyle = '#ff5e7e';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let rx = -e.halfW + 8; rx <= e.halfW - 8; rx += 14) {
+            const ry = Math.sin(rx * 0.14 + e.age * 12) * 6;
+            if (rx === -e.halfW + 8) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+          }
+          ctx.stroke();
         } else if (e.kind === 'mine') {
           ctx.translate(e.x, e.y + (e.bobOffset || 0));
           ctx.fillStyle = '#2b2d42';
@@ -470,7 +552,7 @@
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
 
-      // Balance recovery pulse ring
+      // Balance recovery or collision impact pulse ring
       if (player.recoveryFlashTimer > 0) {
         const p = 1 - player.recoveryFlashTimer / 0.45;
         ctx.save();
@@ -478,6 +560,16 @@
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(0, -10, 24 + p * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (player.collisionAnimTimer > 0) {
+        const p = 1 - player.collisionAnimTimer / 0.45;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 94, 126, ${1 - p})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, -10, 22 + p * 30, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -589,8 +681,8 @@
       ctx.restore();
     }
 
-    _drawParticles(ctx, items) {
-      for (const p of items) {
+    _drawParticles(ctx, particles) {
+      for (const p of particles.items) {
         const alpha = Math.max(0, p.life / p.maxLife);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
@@ -598,6 +690,30 @@
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Expanding collection rings
+      for (const r of particles.rings) {
+        const alpha = Math.max(0, r.life / r.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 3.5 * alpha;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Floating +100 score popups
+      ctx.font = '900 18px sans-serif';
+      ctx.textAlign = 'center';
+      for (const pop of particles.popups) {
+        const alpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pop.color;
+        ctx.shadowColor = '#000000';
+        ctx.shadowBlur = 6;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
+      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
     }
 

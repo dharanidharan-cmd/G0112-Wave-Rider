@@ -14,13 +14,17 @@
     <!-- Professional In-Game HUD -->
     <header id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-group hud-left">
-        <div class="stat-pill">
+        <div class="stat-pill" id="score-pill">
           <span class="stat-label">SCORE</span>
           <span id="hud-score" class="stat-value">0</span>
         </div>
         <div class="stat-pill combo-pill" id="combo-pill">
           <span class="stat-label">COMBO</span>
           <span id="hud-combo" class="stat-value">x1</span>
+        </div>
+        <div class="stat-pill" id="best-pill">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">TIMER</span>

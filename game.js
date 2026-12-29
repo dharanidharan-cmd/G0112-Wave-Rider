@@ -7,9 +7,11 @@
   // DOM Elements
   const canvas = document.getElementById('gameCanvas');
   const hud = document.getElementById('hud');
+  const scorePill = document.getElementById('score-pill');
   const hudScore = document.getElementById('hud-score');
   const hudCombo = document.getElementById('hud-combo');
   const comboPill = document.getElementById('combo-pill');
+  const hudBest = document.getElementById('hud-best');
   const hudTimer = document.getElementById('hud-timer');
   const hudLevel = document.getElementById('hud-level');
   const hudMarkers = document.getElementById('hud-markers');
@@ -73,16 +75,23 @@
   let gameState = 'START'; // START | PLAYING | PAUSED | GAMEOVER
   let score = 0;
   let bestScore = Number(localStorage.getItem(C.STORAGE_KEY) || 0);
+  let sessionBest = bestScore;
   let combo = 1;
   let comboTimer = 0;
   let elapsedTime = 0;
   let level = 1;
   let markersPassed = 0;
+  let balancedStreakTimer = 0;
+  let highWaveTimer = 0;
+  let lastDisplayedScore = -1;
+  let lastDisplayedBest = -1;
+  let lastDisplayedCombo = -1;
   let bannerTimer = 0;
   let lastTime = performance.now();
 
   applySettingsToUI();
   startBest.textContent = bestScore.toLocaleString();
+  hudBest.textContent = sessionBest.toLocaleString();
 
   function loadSettings() {
     try {
@@ -120,6 +129,54 @@
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function popScorePill() {
+    scorePill.classList.remove('pop');
+    void scorePill.offsetWidth; // restart CSS animation cleanly
+    scorePill.classList.add('pop');
+  }
+
+  function awardScore(points, popupText = null, popupColor = '#ffe66d') {
+    if (points <= 0) return;
+    score += points;
+    popScorePill();
+    if (popupText && settings.particles) {
+      particles.popups.push({
+        x: player.x,
+        y: player.y - 36,
+        text: popupText,
+        life: 0.9,
+        maxLife: 0.9,
+        color: popupColor,
+      });
+    }
+  }
+
+  function penalizeWipeout(reason = 'WIPEOUT') {
+    const penalty = 150;
+    score = Math.max(0, score - penalty);
+    combo = 1;
+    comboTimer = 0;
+    balancedStreakTimer = 0;
+    highWaveTimer = 0;
+    updateLivesHUD();
+    maybeShake(12, 0.35);
+    showBanner(`${reason}! -${penalty}`);
+    if (settings.particles) {
+      particles.popups.push({
+        x: player.x,
+        y: player.y - 36,
+        text: `-${penalty}`,
+        life: 0.95,
+        maxLife: 0.95,
+        color: '#ff5e7e',
+      });
+    }
+    updateHUD();
+    if (player.lives <= 0) {
+      triggerGameOver();
+    }
   }
 
   function showBanner(text) {
@@ -168,6 +225,11 @@
     elapsedTime = 0;
     level = 1;
     markersPassed = 0;
+    balancedStreakTimer = 0;
+    highWaveTimer = 0;
+    lastDisplayedScore = -1;
+    lastDisplayedBest = -1;
+    lastDisplayedCombo = -1;
     bannerTimer = 0;
     trickBanner.classList.add('hidden');
 
@@ -220,73 +282,138 @@
     overlayGameOver.classList.remove('hidden');
   }
 
-  function checkCollisions() {
+  function intersectsCircleRect(cx, cy, r, rx, ry, halfW, halfH) {
+    const closestX = Math.max(rx - halfW, Math.min(cx, rx + halfW));
+    const closestY = Math.max(ry - halfH, Math.min(cy, ry + halfH));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= r * r;
+  }
+
+  function checkCollisions(dt) {
     for (const e of entities.items) {
       if (e.collected || e.hit) continue;
 
-      if (e.kind === 'marker') {
-        if (!e.passed && e.x <= player.x + 12) {
-          e.passed = true;
-          markersPassed += 1;
-          player.addEnergy(C.ENERGY_MARKER_GAIN);
-          score += 120 * combo;
-          if (settings.particles) particles.emitSparkle(e.x, e.y - 12, '#00f5d4');
-          audio.playOrb(combo + 2);
-          showBanner(`MARKER ${e.label} +ENERGY!`);
+      if (e.kind === 'dangerZone') {
+        if (
+          player.wipeoutTimer <= 0 &&
+          player.invulnTimer <= 0 &&
+          player.boostTimer <= 0 &&
+          intersectsCircleRect(player.x, player.y, C.PLAYER_RADIUS, e.x, e.y, e.halfW, e.halfH)
+        ) {
+          player.balance = Math.max(0, player.balance - 46 * dt);
+          player.balanceTilt = Math.sin(wave.time * 28) * 0.85;
+          if (settings.particles && Math.random() < 0.65) {
+            particles.emit(player.x, player.y + 8, 2, {
+              vxMin: -180,
+              vxMax: 80,
+              vyMin: -160,
+              vyMax: -40,
+              sizeMin: 2.5,
+              sizeMax: 5,
+              lifeMin: 0.2,
+              lifeMax: 0.45,
+              color: '#ff5e7e',
+              gravity: 540,
+            });
+          }
+          if (player.balance <= 0) {
+            player.applyObstacleCollision(0, wave, {
+              onBalanceWipeout() {
+                combo = 1;
+                comboTimer = 0;
+                updateLivesHUD();
+                maybeShake(12, 0.35);
+                showBanner('DANGER ZONE WIPEOUT!');
+                if (player.lives <= 0) triggerGameOver();
+              },
+            });
+          }
+          updateHUD();
         }
         continue;
       }
 
-      const dx = e.x - player.x;
-      const dy = (e.y + (e.bobOffset || 0)) - player.y;
-      const hitDist = e.radius + C.PLAYER_RADIUS;
+      const ey = e.y + (e.kind === 'marker' ? 0 : e.bobOffset || 0);
+      const isRect = e.kind === 'debris' || e.kind === 'barrier';
+      const collided = isRect
+        ? intersectsCircleRect(player.x, player.y, C.PLAYER_RADIUS - 2, e.x, ey, e.halfW, e.halfH)
+        : (e.x - player.x) ** 2 + (ey - player.y) ** 2 <= (e.radius + C.PLAYER_RADIUS - 2) ** 2;
 
-      if (dx * dx + dy * dy <= hitDist * hitDist) {
-        if (e.kind === 'orb') {
+      if (collided) {
+        if (e.kind === 'marker') {
           e.collected = true;
-          score += 50 * combo;
+          markersPassed += 1;
+          comboTimer = Math.max(comboTimer, 3.6);
+          player.addEnergy(C.ENERGY_MARKER_GAIN);
+          awardScore(100);
+          if (settings.particles) particles.emitCollectionBurst(e.x, e.y, '+100');
+          audio.playOrb(combo + 2);
+          showBanner(`MARKER ${e.label} +100!`);
+          updateHUD();
+        } else if (e.kind === 'orb') {
+          e.collected = true;
           comboTimer = 3.2;
           player.addEnergy(C.ENERGY_ORB_GAIN);
+          awardScore(50 * combo, `+${50 * combo}`, '#ffe66d');
           if (settings.particles) particles.emitSparkle(e.x, e.y, '#ffe66d');
           audio.playOrb(combo);
+          updateHUD();
         } else if (e.kind === 'boostRing') {
           e.collected = true;
           player.activateBoost();
           player.addEnergy(25);
           combo = Math.min(10, combo + 1);
           comboTimer = 4.0;
-          score += 150 * combo;
+          awardScore(150 * combo, `+${150 * combo}`, '#00f5d4');
           if (settings.particles) particles.emitSparkle(e.x, e.y, '#00f5d4');
           audio.playBoost();
           showBanner(`BOOST RING! x${combo}`);
+          updateHUD();
         } else if (e.kind === 'shield') {
           e.collected = true;
           if (player.lives < C.MAX_LIVES) {
             player.lives += 1;
             updateLivesHUD();
           } else {
-            score += 200;
+            awardScore(200, '+200', '#72efdd');
           }
           if (settings.particles) particles.emitSparkle(e.x, e.y, '#72efdd');
           audio.playShield();
           showBanner('SHIELD RESTORED!');
+          updateHUD();
         } else {
+          // Obstacle: rock, debris, barrier, mine, buoy, or drone
           e.hit = true;
           if (player.boostTimer > 0) {
             score += 100 * combo;
-            if (settings.particles) particles.emitSparkle(e.x, e.y, '#ff5e7e');
+            if (settings.particles) particles.emitSparkle(e.x, ey, '#ff5e7e');
             maybeShake(5, 0.14);
-          } else if (player.takeDamage()) {
-            combo = 1;
-            comboTimer = 0;
-            updateLivesHUD();
-            if (settings.particles) particles.emitSplash(player.x, player.y, 1.8);
-            maybeShake(11, 0.3);
-            audio.playHit();
-            showBanner('OUCH!');
-            if (player.lives <= 0) {
-              triggerGameOver();
-              return;
+          } else {
+            const penalty = e.kind === 'debris' ? 32 : 42;
+            const hitApplied = player.applyObstacleCollision(penalty, wave, {
+              onBalanceWipeout() {
+                combo = 1;
+                comboTimer = 0;
+                updateLivesHUD();
+                maybeShake(12, 0.35);
+                showBanner('BALANCE WIPEOUT!');
+                if (player.lives <= 0) triggerGameOver();
+              },
+            });
+            if (hitApplied) {
+              combo = 1;
+              comboTimer = 0;
+              if (settings.particles) {
+                particles.emitSplash(player.x, player.y, 1.9);
+                particles.emitSparkle(e.x, ey, '#ff5e7e');
+              }
+              maybeShake(10, 0.28);
+              audio.playHit();
+              if (player.balance > 0) {
+                showBanner(`HIT! -${penalty}% BALANCE`);
+              }
+              updateHUD();
             }
           }
         }
@@ -295,9 +422,27 @@
   }
 
   function updateHUD() {
-    hudScore.textContent = Math.floor(score).toLocaleString();
-    hudCombo.textContent = `x${combo}`;
-    comboPill.classList.toggle('active', combo > 1);
+    const roundedScore = Math.floor(score);
+    if (roundedScore > sessionBest) {
+      sessionBest = roundedScore;
+    }
+
+    if (roundedScore !== lastDisplayedScore) {
+      lastDisplayedScore = roundedScore;
+      hudScore.textContent = roundedScore.toLocaleString();
+    }
+
+    if (sessionBest !== lastDisplayedBest) {
+      lastDisplayedBest = sessionBest;
+      hudBest.textContent = sessionBest.toLocaleString();
+    }
+
+    if (combo !== lastDisplayedCombo) {
+      lastDisplayedCombo = combo;
+      hudCombo.textContent = `x${combo}`;
+      comboPill.classList.toggle('active', combo > 1);
+    }
+
     hudTimer.textContent = formatTime(elapsedTime);
     hudLevel.textContent = String(level);
     hudMarkers.textContent = String(markersPassed);
@@ -359,30 +504,26 @@
         onCleanFlipLand(count) {
           combo = Math.min(10, combo + count);
           comboTimer = 4.2;
-          score += 250 * count * combo;
+          const pts = 250 * count * combo;
+          awardScore(pts, `+${pts}`, '#00f5d4');
           audio.playBoost();
           showBanner(`CLEAN LANDING! x${combo}`);
         },
         onRoughLanding() {
           combo = 1;
           comboTimer = 0;
+          balancedStreakTimer = 0;
           maybeShake(7, 0.2);
           showBanner('ROUGH LANDING!');
         },
         onSlamBoost() {
-          score += 80 * combo;
+          const pts = 80 * combo;
+          awardScore(pts, `+${pts}`, '#ffe66d');
           audio.playBoost();
           showBanner('WAVE CARVE BOOST!');
         },
         onBalanceWipeout() {
-          combo = 1;
-          comboTimer = 0;
-          updateLivesHUD();
-          maybeShake(12, 0.35);
-          showBanner('BALANCE WIPEOUT!');
-          if (player.lives <= 0) {
-            triggerGameOver();
-          }
+          penalizeWipeout('BALANCE WIPEOUT');
         },
       },
       settings.particles
@@ -390,9 +531,37 @@
 
     entities.update(dt, speed, wave, difficulty, player.lives, preset.spawnMult);
     particles.update(dt, speed);
-    checkCollisions();
+    checkCollisions(dt);
 
     score += speed * dt * 0.08 * combo;
+
+    // Reward continuous balanced surfing
+    if (player.onWave && player.wipeoutTimer <= 0 && player.balance >= 70) {
+      balancedStreakTimer += dt;
+      if (balancedStreakTimer >= 3.0) {
+        balancedStreakTimer = 0;
+        combo = Math.min(10, combo + 1);
+        comboTimer = 4.0;
+        const pts = 75 * combo;
+        awardScore(pts, `+${pts} BALANCED`, '#00f5d4');
+        showBanner(`BALANCED STREAK! x${combo}`);
+      }
+    } else {
+      balancedStreakTimer = 0;
+    }
+
+    // High-wave bonus when riding intense swells or high crests
+    const onHighWave = wave.getIntensity() >= 1.2 || wave.getHeightAt(player.x) < C.WAVE_BASE_Y - 50;
+    if (player.wipeoutTimer <= 0 && onHighWave) {
+      highWaveTimer += dt;
+      if (highWaveTimer >= 2.5) {
+        highWaveTimer = 0;
+        const pts = 60 * combo;
+        awardScore(pts, `+${pts} HIGH WAVE`, '#ffe66d');
+      }
+    } else {
+      highWaveTimer = Math.max(0, highWaveTimer - dt * 0.5);
+    }
 
     if (combo > 1) {
       comboTimer -= dt;

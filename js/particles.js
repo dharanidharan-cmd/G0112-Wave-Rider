@@ -6,10 +6,14 @@
   class ParticleSystem {
     constructor() {
       this.items = [];
+      this.popups = [];
+      this.rings = [];
     }
 
     reset() {
       this.items.length = 0;
+      this.popups.length = 0;
+      this.rings.length = 0;
     }
 
     emit(x, y, count, options = {}) {
@@ -73,6 +77,13 @@
       });
     }
 
+    emitCollectionBurst(x, y, text = '+100') {
+      this.emitSparkle(x, y, '#00f5d4');
+      this.emitSparkle(x, y, '#ffe66d');
+      this.rings.push({ x, y, radius: 14, maxRadius: 68, life: 0.42, maxLife: 0.42, color: '#00f5d4' });
+      this.popups.push({ x, y: y - 14, text, life: 0.85, maxLife: 0.85, color: '#ffe66d' });
+    }
+
     update(dt, worldSpeed) {
       for (let i = this.items.length - 1; i >= 0; i--) {
         const p = this.items[i];
@@ -84,6 +95,29 @@
         p.vy += p.gravity * dt;
         p.x += (p.vx - worldSpeed * 0.25) * dt;
         p.y += p.vy * dt;
+      }
+
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i];
+        r.life -= dt;
+        if (r.life <= 0) {
+          this.rings.splice(i, 1);
+          continue;
+        }
+        r.x -= worldSpeed * 0.18 * dt;
+        const progress = 1 - r.life / r.maxLife;
+        r.radius = 14 + (r.maxRadius - 14) * progress;
+      }
+
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pop = this.popups[i];
+        pop.life -= dt;
+        if (pop.life <= 0) {
+          this.popups.splice(i, 1);
+          continue;
+        }
+        pop.x -= worldSpeed * 0.15 * dt;
+        pop.y -= 58 * dt;
       }
     }
   }

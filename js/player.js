@@ -31,6 +31,7 @@
       this.waveMomentum = 0; // -120..+310 forward wave-riding momentum
       this.recoveryFlashTimer = 0;
       this.recoveryCooldown = 0;
+      this.collisionAnimTimer = 0;
       this.animTime = 0;
       this.crouch = 0; // 0..1 knee bend for surfing animation
 
@@ -85,6 +86,7 @@
       if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
       if (this.recoveryFlashTimer > 0) this.recoveryFlashTimer = Math.max(0, this.recoveryFlashTimer - dt);
       if (this.recoveryCooldown > 0) this.recoveryCooldown = Math.max(0, this.recoveryCooldown - dt);
+      if (this.collisionAnimTimer > 0) this.collisionAnimTimer = Math.max(0, this.collisionAnimTimer - dt);
 
       // Handle active wipeout + recovery animation
       if (this.wipeoutTimer > 0) {
@@ -342,6 +344,25 @@
       if (this.invulnTimer > 0 || this.boostTimer > 0) return false;
       this.lives -= 1;
       this.invulnTimer = 1.6;
+      return true;
+    }
+
+    applyObstacleCollision(balancePenalty, wave, callbacks) {
+      if (this.invulnTimer > 0 || this.boostTimer > 0 || this.wipeoutTimer > 0) return false;
+      this.balance = Math.max(0, this.balance - balancePenalty);
+      this.balanceTilt = (Math.random() < 0.5 ? -1 : 1) * 0.9;
+      this.waveMomentum = Math.max(-80, this.waveMomentum - 90);
+      this.collisionAnimTimer = 0.45;
+      this.invulnTimer = 1.6;
+
+      if (this.balance <= 0) {
+        this.wipeoutTimer = 1.4;
+        this.lives -= 1;
+        this.invulnTimer = 2.0;
+        if (callbacks && callbacks.onBalanceWipeout) {
+          callbacks.onBalanceWipeout();
+        }
+      }
       return true;
     }
   }
