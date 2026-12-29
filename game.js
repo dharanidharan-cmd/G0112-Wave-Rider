@@ -5,6 +5,7 @@
     global.WaveRider;
 
   // DOM Elements
+  
   const canvas = document.getElementById('gameCanvas');
   const hud = document.getElementById('hud');
   const hudScore = document.getElementById('hud-score');
