@@ -1,4 +1,5 @@
 (function (global) {
+  
   'use strict';
   const { CONSTANTS: C, SoundEngine, WaveSystem, ParticleSystem, EntityManager, Player, Renderer } =
     global.WaveRider;
