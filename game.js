@@ -404,18 +404,30 @@
 
   // Input Listeners
   global.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       if (gameState === 'PLAYING') {
         player.queueJump();
       } else if (gameState === 'GAMEOVER') {
         startGame();
       }
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (gameState === 'PLAYING') {
+        if (player.recoverBalance(audio, wave)) {
+          showBanner('BALANCE RECOVERED!');
+        }
+      } else if (gameState === 'GAMEOVER') {
+        startGame();
+      }
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
       input.dive = true;
     } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
       input.left = true;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
       input.right = true;
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
       if (gameState === 'PLAYING' && player.tryEnergyBoost(audio)) {
